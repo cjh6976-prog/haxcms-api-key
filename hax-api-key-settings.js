@@ -2,32 +2,118 @@ import { html, css, LitElement } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { DDDSuper } from '@haxtheweb/d-d-d/d-d-d.js'
 
-const keyField = { name: 'apiKey', label: 'API key', type: 'password', required: true }
-const connectionFields = [keyField, { name: 'endpoint', label: 'API endpoint', type: 'url', required: true }, { name: 'model', label: 'Model', type: 'text' }]
-const defaults = ['YouTube', 'Vimeo', 'GIPHY', 'Unsplash', 'Flickr', 'Anthropic'].map(name => ({
-  id: name.toLowerCase(), name, builtin: true,
-  fields: name === 'Anthropic' ? connectionFields : [keyField],
-}))
+import { customDefinition, validateSettings } from './lib/provider-schema.js'
+import { providerClient } from './lib/provider-client.js'
 
 export class HaxApiKeySettings extends DDDSuper(LitElement) {
   static properties = {
     definitions: { state: true }, settings: { state: true }, saved: { state: true },
     selected: { state: true }, message: { state: true },
+    loading: { state: true }, loadError: { state: true }, busy: { state: true }, conflict: { state: true },
+    authentication: { state: true },
   }
 
   constructor() {
     super()
-    this.definitions = structuredClone(defaults)
-    this.settings = Object.fromEntries(defaults.map(item => [item.id, { enabled: false, values: {} }]))
-    this.saved = structuredClone(this.settings)
+    this.api = providerClient
+    this.authentication = { mode: 'demo', authenticated: false }
+    this.revision = 0
+    this.definitions = []
+    this.settings = {}
+    this.saved = {}
+    this.loading = true
+    this.loadError = ''
+    this.busy = false
+    this.conflict = false
     this.selected = 'youtube'
     this.message = ''
+  }
+
+  firstUpdated() {
+    this.load()
+  }
+
+  applySnapshot(snapshot) {
+    this.revision = snapshot.revision
+    this.definitions = snapshot.definitions
+    this.settings = snapshot.settings
+    this.saved = structuredClone(this.settings)
+    if (!this.settings[this.selected]) this.selected = 'youtube'
+    this.conflict = false
+  }
+
+  async load() {
+    if (this.busy) return
+    this.loading = true
+    this.loadError = ''
+    try {
+      this.authentication = await this.api.authentication()
+      if (!this.authentication.authenticated) return
+      this.applySnapshot(await this.api.read())
+      this.draftOwner = this.authentication.user
+      this.message = 'Settings loaded.'
+    } catch (error) {
+      this.loadError = error.message
+    } finally {
+      this.loading = false
+    }
+  }
+
+  async signIn(event) {
+    event.preventDefault()
+    if (this.busy) return
+    const form = event.currentTarget
+    const username = form.elements.namedItem('username').value
+    const passwordInput = form.elements.namedItem('password')
+    const password = passwordInput.value
+    passwordInput.value = ''
+    this.busy = true
+    try {
+      const account = await this.api.login(username, password)
+      if (this.draftOwner !== account.user || !this.definitions.length) this.applySnapshot(await this.api.read())
+      this.authentication = account
+      this.draftOwner = account.user
+      this.message = 'Signed in to HAX.'
+    } catch (error) {
+      this.message = error.message
+    } finally {
+      this.busy = false
+    }
+  }
+
+  async signOut() {
+    if (this.busy) return
+    this.busy = true
+    try {
+      await this.api.logout()
+      this.authentication = { mode: 'hax', authenticated: false }
+      this.settings = {}
+      this.saved = {}
+      this.definitions = []
+      this.pendingPayload = null
+      this.draftOwner = null
+      this.selected = 'youtube'
+      this.message = 'Signed out.'
+    } catch (error) {
+      this.message = error.message
+    } finally { this.busy = false }
+  }
+
+  buildPayload() {
+    const customProviders = this.definitions.filter(item => !item.builtin && this.settings[item.id])
+      .map(({ id, name, authType }) => ({ id, name, authType }))
+    const settings = Object.fromEntries(Object.entries(this.settings).map(([id, setting]) => [id, {
+      enabled: setting.enabled, values: { ...setting.values },
+    }]))
+    return { schemaVersion: 1, revision: this.revision, customProviders, settings }
   }
 
   static styles = [super.styles, css`
     :host { display: block; color: #262626; font-family: var(--ddd-font-navigation, sans-serif); }
     * { box-sizing: border-box; }
-    button, input { font: inherit; }
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    button, input, select { font: inherit; }
+    select { width: 100%; padding: 12px; background: white; color: #262626; }
     button { cursor: pointer; }
     button:disabled { cursor: default; opacity: .45; }
     button:focus-visible, input:focus-visible { outline: 3px solid #005fa9; outline-offset: 3px; }
@@ -87,23 +173,52 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   save(event) {
     event.preventDefault()
-    const invalid = this.definitions.find(provider => {
-      const setting = this.settings[provider.id]
-      return setting && setting.enabled && provider.fields.some(field => {
-        const value = (setting.values[field.name] || '').trim()
-        if (field.required && !value) return true
-        if (field.type !== 'url' || !value) return false
-        try { return !['http:', 'https:'].includes(new URL(value).protocol) }
-        catch { return true }
-      })
-    })
+    const invalid = validateSettings(this.definitions, this.settings)
     if (invalid) {
       this.selected = invalid.id
-      this.message = `Complete the required fields and enter a valid HTTP or HTTPS endpoint for ${invalid.name}.`
+      this.message = invalid.message
       return
     }
-    this.saved = structuredClone(this.settings)
-    this.message = 'Demo settings saved for this session.'
+    if (this.busy) return
+    this.pendingPayload = structuredClone(this.buildPayload())
+    this.renderRoot.querySelector('#confirm-save').showModal()
+  }
+
+  async confirmSave(event) {
+    event.preventDefault()
+    if (this.busy) return
+    const form = event.currentTarget
+    const passwordInput = form.elements.namedItem('password')
+    const password = passwordInput.value
+    passwordInput.value = ''
+    const payload = this.pendingPayload
+    this.busy = true
+    this.message = 'Confirming save…'
+    try {
+      if (JSON.stringify(payload) !== JSON.stringify(this.buildPayload())) throw new Error('Settings changed. Cancel and save again.')
+      const { proof } = await this.api.authorize(password, payload)
+      this.applySnapshot(await this.api.save(proof, payload))
+      this.message = this.authentication.mode === 'hax' ? 'Settings saved for your HAX account.' : 'Demo settings saved on the local server.'
+      this.renderRoot.querySelector('#confirm-save').close()
+      this.pendingPayload = null
+    } catch (error) {
+      this.message = error.message
+      this.conflict = error.status === 409
+      if (error.status === 401 && this.authentication.mode === 'hax') {
+        this.renderRoot.querySelector('#confirm-save').close()
+        this.pendingPayload = null
+        this.authentication = { mode: 'hax', authenticated: false }
+      }
+    } finally {
+      this.busy = false
+    }
+  }
+
+  cancelSave() {
+    if (this.busy) return
+    this.renderRoot.querySelector('#confirm-save form').reset()
+    this.renderRoot.querySelector('#confirm-save').close()
+    this.pendingPayload = null
   }
 
   discard() {
@@ -122,11 +237,12 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
       return
     }
     const id = `custom-${crypto.randomUUID()}`
-    this.definitions = [...this.definitions, { id, name, builtin: false, fields: connectionFields }]
+    const authType = new FormData(form).get('authType')
+    this.definitions = [...this.definitions, customDefinition(id, name, authType)]
     this.settings = { ...this.settings, [id]: { enabled: false, values: {} } }
     this.selected = id
     this.message = ''
-    this.renderRoot.querySelector('dialog').close()
+    this.renderRoot.querySelector('#add-provider').close()
     form.reset()
   }
 
@@ -141,6 +257,19 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   render() {
+    if (this.loading) return html`<section class="shell"><header><h1>API keys & providers</h1><p role="status">Loading settings…</p></header></section>`
+    if (this.loadError) return html`<section class="shell"><header><h1>API keys & providers</h1><p role="alert">${this.loadError}</p><button class="action" @click=${this.load}>Retry loading</button></header></section>`
+    if (this.authentication.mode === 'hax' && !this.authentication.authenticated) return html`
+      <section class="shell"><header>
+        <h1>Sign in to HAX</h1>
+        <p>Use your HAX administrator account to manage API keys and providers.</p>
+        <form @submit=${this.signIn}>
+          <label class="field"><span>Username</span><input name="username" required autocomplete="username" ?disabled=${this.busy}></label>
+          <label class="field"><span>Password</span><input name="password" type="password" required autocomplete="current-password" ?disabled=${this.busy}></label>
+          <p role="status">${this.message}</p>
+          <button class="action primary" ?disabled=${this.busy}>${this.busy ? 'Signing in…' : 'Sign in'}</button>
+        </form>
+      </header></section>`
     const visible = this.definitions.filter(provider => this.settings[provider.id])
     const provider = visible.find(item => item.id === this.selected)
     const setting = this.settings[this.selected]
@@ -150,9 +279,14 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
         <header>
           <h1>API keys & providers</h1>
           <p class="muted">Manage the services available to your HAX site.</p>
-          <p class="demo">Demo mode · Settings stay in memory until you reload. Use sample credentials.</p>
+          <p class="demo"><a href="/editor.html">Test saved providers in HAX</a></p>
+          ${this.authentication.mode === 'hax' ? html`
+            <p class="demo">Signed in as ${this.authentication.user}. Provider settings are saved for this account.</p>
+            <button class="action" type="button" ?disabled=${this.busy} @click=${this.signOut}>Sign out</button>
+          ` : html`<p class="demo">Demo mode · Use sample credentials. Settings are saved locally for this demo session.</p>`}
         </header>
         <form novalidate @submit=${this.save}>
+          <fieldset ?disabled=${this.busy}>
           <div class="workspace">
             <nav aria-label="Providers">
               ${visible.map(item => html`
@@ -160,20 +294,26 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
                   <span>${item.name}</span><span class="status">${this.settings[item.id].enabled ? 'Enabled' : 'Disabled'}</span>
                 </button>
               `)}
-              <button class="action add" type="button" @click=${() => this.renderRoot.querySelector('dialog').showModal()}>+ Add provider</button>
+              <button class="action add" type="button" @click=${() => this.renderRoot.querySelector('#add-provider').showModal()}>+ Add provider</button>
             </nav>
             <main>
-              <p class="type">${provider.builtin ? 'Built-in provider' : 'Custom provider'}</p>
+              <p class="type">${provider.builtin ? 'Built-in provider' : 'Custom provider'} · ${provider.authType === 'oauth2' ? 'OAuth 2.0' : 'API key'}</p>
               <h2>${provider.name}</h2>
               <p class="muted">Configure this connection and control its availability.</p>
               <label class="toggle"><input type="checkbox" .checked=${setting.enabled} @change=${event => this.updateSetting('enabled', event.target.checked)}> Enable ${provider.name}</label>
               ${repeat(provider.fields, field => `${provider.id}-${field.name}`, field => html`
                 <label class="field">
                   <span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
-                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
+                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} placeholder=${setting.configuredSecrets?.includes(field.name) ? 'Configured — enter a replacement' : ''} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
+                ${setting.configuredSecrets?.includes(field.name) ? html`<button class="action" type="button" @click=${() => {
+                  const configuredSecrets = setting.configuredSecrets.filter(name => name !== field.name)
+                  this.settings = { ...this.settings, [provider.id]: { ...setting, configuredSecrets, values: { ...setting.values, [field.name]: '' } } }
+                  this.message = 'Credential will be cleared when you save.'
+                }}>Clear ${field.label}</button>` : ''}
               `)}
-              <p class="hint">${provider.builtin ? 'Built-in provider definitions are fixed. Update credentials or disable the provider.' : 'Custom connections use an API key, endpoint, and optional model.'}</p>
+              <p class="hint">${provider.builtin ? 'Built-in provider definitions are fixed. Update credentials or disable the provider.' : 'Custom connections support multiple credentials and connection settings.'}</p>
+              ${provider.authType === 'oauth2' ? html`<p class="hint">OAuth configuration preview. Account authorization and token exchange require a server connection.</p>` : ''}
               ${!provider.builtin ? html`<button class="action remove" type="button" @click=${this.removeProvider}>Remove provider</button>` : ''}
             </main>
           </div>
@@ -184,13 +324,29 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
               <button class="action primary" type="submit" ?disabled=${!this.dirty}>Save changes</button>
             </div>
           </footer>
+          </fieldset>
         </form>
-        <dialog aria-labelledby="add-title">
+        ${this.conflict ? html`<p class="hint">Reload replaces your current draft. <button class="action" @click=${this.load}>Reload saved settings</button></p>` : ''}
+        <dialog id="confirm-save" aria-labelledby="confirm-title" @cancel=${event => { event.preventDefault(); this.cancelSave() }}>
+          <form @submit=${this.confirmSave}>
+            <h2 id="confirm-title">Confirm save</h2>
+            <p>${this.authentication.mode === 'hax' ? 'Enter your HAX account password to authorize these changes.' : 'Enter the demo password to authorize these changes.'}</p>
+            ${this.authentication.mode === 'demo' ? html`<p class="hint">Demo password is <code>demo-password</code>.</p>` : ''}
+            <label class="field"><span>${this.authentication.mode === 'hax' ? 'HAX password' : 'Demo password'}</span><input name="password" type="password" required autocomplete="off" ?disabled=${this.busy}></label>
+            <p role="status">${this.message}</p>
+            <div class="actions">
+              <button class="action" type="button" ?disabled=${this.busy} @click=${this.cancelSave}>Cancel</button>
+              <button class="action primary" type="submit" ?disabled=${this.busy}>${this.busy ? 'Saving…' : 'Confirm & save'}</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="add-provider" aria-labelledby="add-title">
           <form @submit=${this.addProvider}>
             <h2 id="add-title">Add provider</h2>
             <label class="field"><span>Provider name</span><input name="name" required maxlength="80" @input=${event => event.target.setCustomValidity('')}></label>
+            <label class="field"><span>Authentication</span><select name="authType"><option value="apiKey">API key</option><option value="oauth2">OAuth 2.0</option></select></label>
             <div class="actions">
-              <button class="action" type="button" @click=${() => this.renderRoot.querySelector('dialog').close()}>Cancel</button>
+              <button class="action" type="button" @click=${() => this.renderRoot.querySelector('#add-provider').close()}>Cancel</button>
               <button class="action primary" type="submit">Add provider</button>
             </div>
           </form>

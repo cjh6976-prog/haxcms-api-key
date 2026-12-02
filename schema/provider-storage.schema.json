@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed private provider configuration, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "revision",
+    "customProviders",
+    "settings"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "customProviders": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "authType"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^custom-[\\w-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "authType": {
+            "type": "string",
+            "enum": [
+              "apiKey",
+              "oauth2"
+            ]
+          }
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9_-]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/setting"
+      }
+    }
+  },
+  "$defs": {
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "values",
+        "secretRefs"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "clientId": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "authorizationUrl": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "tokenUrl": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "scopes": {
+              "type": "string",
+              "maxLength": 8192
+            }
+          }
+        },
+        "secretRefs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "apiKey": {
+              "type": "string",
+              "pattern": "^secret://[A-Za-z0-9/_-]+$"
+            },
+            "secondaryApiKey": {
+              "type": "string",
+              "pattern": "^secret://[A-Za-z0-9/_-]+$"
+            },
+            "clientSecret": {
+              "type": "string",
+              "pattern": "^secret://[A-Za-z0-9/_-]+$"
+            },
+            "accessToken": {
+              "type": "string",
+              "pattern": "^secret://[A-Za-z0-9/_-]+$"
+            },
+            "refreshToken": {
+              "type": "string",
+              "pattern": "^secret://[A-Za-z0-9/_-]+$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

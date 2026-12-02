@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "customProviders": [
+    {
+      "id": "custom-multi",
+      "name": "Two-key service",
+      "authType": "apiKey"
+    },
+    {
+      "id": "custom-oauth",
+      "name": "OAuth service",
+      "authType": "oauth2"
+    }
+  ],
+  "settings": {
+    "youtube": {
+      "enabled": true,
+      "values": {},
+      "secretRefs": {
+        "apiKey": "secret://example-installation/youtube/apiKey/v1"
+      }
+    },
+    "vimeo": {
+      "enabled": false,
+      "values": {},
+      "secretRefs": {}
+    },
+    "giphy": {
+      "enabled": false,
+      "values": {},
+      "secretRefs": {}
+    },
+    "unsplash": {
+      "enabled": false,
+      "values": {},
+      "secretRefs": {}
+    },
+    "flickr": {
+      "enabled": false,
+      "values": {},
+      "secretRefs": {}
+    },
+    "anthropic": {
+      "enabled": true,
+      "values": {
+        "endpoint": "https://example.com/ai",
+        "model": "example-model"
+      },
+      "secretRefs": {
+        "apiKey": "secret://example-installation/anthropic/apiKey/v1"
+      }
+    },
+    "custom-multi": {
+      "enabled": true,
+      "values": {
+        "endpoint": "https://example.com/media"
+      },
+      "secretRefs": {
+        "apiKey": "secret://example-installation/custom-multi/apiKey/v1",
+        "secondaryApiKey": "secret://example-installation/custom-multi/secondaryApiKey/v1"
+      }
+    },
+    "custom-oauth": {
+      "enabled": true,
+      "values": {
+        "clientId": "sample-client",
+        "authorizationUrl": "https://example.com/authorize",
+        "tokenUrl": "https://example.com/token",
+        "scopes": "media.read media.search",
+        "endpoint": "https://example.com/api"
+      },
+      "secretRefs": {
+        "clientSecret": "secret://example-installation/custom-oauth/clientSecret/v1"
+      }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "revision": 0,
+  "customProviders": [
+    {
+      "id": "custom-multi",
+      "name": "Two-key service",
+      "authType": "apiKey"
+    },
+    {
+      "id": "custom-oauth",
+      "name": "OAuth service",
+      "authType": "oauth2"
+    }
+  ],
+  "settings": {
+    "youtube": {
+      "enabled": true,
+      "values": {
+        "apiKey": "sample-youtube"
+      }
+    },
+    "vimeo": {
+      "enabled": false,
+      "values": {}
+    },
+    "giphy": {
+      "enabled": false,
+      "values": {}
+    },
+    "unsplash": {
+      "enabled": false,
+      "values": {}
+    },
+    "flickr": {
+      "enabled": false,
+      "values": {}
+    },
+    "anthropic": {
+      "enabled": true,
+      "values": {
+        "apiKey": "sample-ai",
+        "endpoint": "https://example.com/ai",
+        "model": "example-model"
+      }
+    },
+    "custom-multi": {
+      "enabled": true,
+      "values": {
+        "apiKey": "sample-primary",
+        "secondaryApiKey": "sample-secondary",
+        "endpoint": "https://example.com/media"
+      }
+    },
+    "custom-oauth": {
+      "enabled": true,
+      "values": {
+        "clientId": "sample-client",
+        "clientSecret": "sample-client-secret",
+        "authorizationUrl": "https://example.com/authorize",
+        "tokenUrl": "https://example.com/token",
+        "scopes": "media.read media.search",
+        "endpoint": "https://example.com/api"
+      }
+    }
+  }
+}

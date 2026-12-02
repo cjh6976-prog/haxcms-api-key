@@ -2,16 +2,25 @@
   "name": "hax-api-key-settings",
   "version": "0.0.0",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "main": "hax-api-key-settings.js",
   "scripts": {
-    "start": "web-dev-server"
+    "setup:storage": "node scripts/setup-storage.mjs",
+    "start": "web-dev-server",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@haxtheweb/d-d-d": "^26.0.0",
+    "@haxtheweb/h-a-x": "^26.8.0",
+    "@haxtheweb/video-player": "^26.8.0",
+    "ajv": "^8.20.0",
     "lit": "3.3.3"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@web/dev-server": "0.4.6"
   }
 }

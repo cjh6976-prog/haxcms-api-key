@@ -1,0 +1,1410 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "HAX provider settings local demo",
+    "version": "0.1.0",
+    "description": "Local HTTP contract for issue #2837. Default demo mode uses demo-password and isolated temporary settings. Configuring HAX_PROVIDER_URL and HAX_PROVIDER_ADMINS enables HAX account sign-in, account-owned configuration, and real password confirmation. HAX tokens and provider secrets are encrypted in private SQLite storage. HAX provider-storage/App Store integration, institutional SSO, and production hosting remain integration work. Query route selects the operation and request/response variant."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current npm start or vercel dev origin"
+    }
+  ],
+  "paths": {
+    "/mock-api": {
+      "get": {
+        "operationId": "readProviders",
+        "summary": "Load provider settings or authentication status",
+        "description": "route=authentication returns the active mode and signed-in identity, or authenticated=false in HAX mode. route=providers or omitted route returns settings. Demo mode creates an anonymous isolated cookie. HAX mode requires a verified HAX account and the configured administrator permission. Account settings survive session expiry and sign-out; demo settings expire after 30 minutes of inactivity. route=app-store returns the saved-session HAX App Store definition. route=youtube-search requires an existing authorized session and enabled YouTube credentials, searches the fixed Google API endpoint using the stored key, and returns mapped video results. Disabled providers are denied even when an editor has an older App Store definition. Sample keys return 422 for non-empty searches. Other configured providers are not connected to this first YouTube adapter.",
+        "security": [
+          {},
+          {
+            "haxSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "providers",
+                "authentication",
+                "app-store",
+                "youtube-search"
+              ]
+            },
+            "description": "Selects the mock operation."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "YouTube search text. Blank text returns an empty result without an upstream request."
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 512,
+              "pattern": "^[\\w-]*$"
+            },
+            "description": "Optional YouTube pagination token."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized provider snapshot or authentication status selected by route.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ProviderSnapshot"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationInfo"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProviderAppStore"
+                    },
+                    {
+                      "$ref": "#/components/schemas/YouTubeResults"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Demo session capacity reached.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Storage key unavailable or mismatched, invalid or corrupted stored data, or unexpected server failure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required, invalid credentials, or an expired session.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account permission, same-origin, password confirmation, or proof rejected.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HAX authentication rate limit reached.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Configured HAX installation unavailable or returned an invalid authentication response.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Search parameters invalid or a sample YouTube key is configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hax-proposed-path": "/system/api/v1/configuration/providers"
+      },
+      "post": {
+        "operationId": "authorizeProviderUpdate",
+        "summary": "Authorize an update, sign in, or sign out",
+        "description": "route=login accepts LoginRequest and verifies credentials through configured HAX login/session endpoints, then issues a hax-provider-session cookie. route=logout accepts LogoutRequest and deletes the local authentication session. route=authorize accepts AuthorizeRequest and rechecks the signed-in HAX account password in HAX mode, or demo-password in demo mode. Authorization issues a session-bound, payload-bound, single-use 60-second proof. Login and logout require HAX mode. All POST operations require same-origin JSON requests and the custom header.",
+        "security": [
+          {},
+          {
+            "demoSession": []
+          },
+          {
+            "haxSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "authorize",
+                "login",
+                "logout"
+              ]
+            },
+            "description": "Selects the mock operation."
+          },
+          {
+            "name": "X-Hax-Demo",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required on writes, together with a matching Origin or same-origin browser fetch metadata."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AuthorizeRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LoginRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LogoutRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authorization proof or authentication status selected by route. Login and password confirmation set or renew the HttpOnly session cookie. Logout expires it.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Authorization"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationInfo"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required, invalid credentials, or an expired session.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account permission, same-origin, password confirmation, or proof rejected.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Unsupported method or route. Allow header identifies supported methods.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict. Reload before retrying.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds 128 KiB.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid schema, provider collections, or enabled-provider fields.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server failure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HAX authentication rate limit reached.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Configured HAX installation unavailable or returned an invalid authentication response.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hax-proposed-path": "/system/api/v1/configuration/providers/authorize"
+      },
+      "put": {
+        "operationId": "saveProviderUpdate",
+        "summary": "Save the exact confirmed provider update",
+        "description": "PUT with route=providers or omitted route. Proof is bound to the session, revision, and canonical payload hash. Proof consumption, encrypted credential writes, snapshot replacement, and revision checks share one SQLite transaction across local server processes. Validation failure preserves stored state. Success increments the revision. Omitting a custom provider from both collections deletes its settings and secrets. Built-in definitions cannot be changed. HAX mode requires a valid permitted HAX account and the proof issued to this browser session. Configuration is owned by the verified HAX installation and username.",
+        "security": [
+          {
+            "demoSession": []
+          },
+          {
+            "haxSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "route",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "providers"
+              ]
+            },
+            "description": "Selects the mock operation."
+          },
+          {
+            "name": "X-Hax-Demo",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required on writes, together with a matching Origin or same-origin browser fetch metadata."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed sanitized snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required, invalid credentials, or an expired session.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account permission, same-origin, password confirmation, or proof rejected.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Unsupported method or route. Allow header identifies supported methods.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict. Reload before retrying.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds 128 KiB.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type must be application/json.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid schema, provider collections, or enabled-provider fields.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server failure.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HAX authentication rate limit reached.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Configured HAX installation unavailable or returned an invalid authentication response.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hax-proposed-path": "/system/api/v1/configuration/providers"
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "demoSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "hax-provider-demo",
+        "description": "Volatile demo isolation cookie, created by GET. Production requires authenticated administrator identity."
+      },
+      "haxSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "hax-provider-session",
+        "description": "Opaque authenticated browser-session cookie. Issued after real HAX login and permission verification. HAX tokens remain encrypted on the prototype server."
+      }
+    },
+    "schemas": {
+      "ProviderDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "builtin",
+          "authType",
+          "fields"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "builtin": {
+            "type": "boolean"
+          },
+          "authType": {
+            "enum": [
+              "apiKey",
+              "oauth2"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "label",
+                "type"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "type": {
+                  "enum": [
+                    "text",
+                    "password",
+                    "url"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CustomProvider": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "authType"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^custom-[\\w-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "authType": {
+            "type": "string",
+            "enum": [
+              "apiKey",
+              "oauth2"
+            ]
+          }
+        }
+      },
+      "WriteSetting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "values"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 8192
+            }
+          }
+        }
+      },
+      "ReadSetting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "values",
+          "configuredSecrets"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "configuredSecrets": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ProviderUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schemaVersion",
+          "revision",
+          "customProviders",
+          "settings"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "customProviders": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/CustomProvider"
+            }
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WriteSetting"
+            }
+          }
+        },
+        "description": "Complete replacement. Every built-in entry is required. Custom IDs and settings must match exactly. Server-owned templates restrict field names. Omitted secrets preserve existing values, empty strings clear them. Enabled providers require merged credentials and HTTPS URLs. These catalog-dependent checks run on the server.",
+        "example": {
+          "schemaVersion": 1,
+          "revision": 0,
+          "customProviders": [
+            {
+              "id": "custom-multi",
+              "name": "Two-key service",
+              "authType": "apiKey"
+            },
+            {
+              "id": "custom-oauth",
+              "name": "OAuth service",
+              "authType": "oauth2"
+            }
+          ],
+          "settings": {
+            "youtube": {
+              "enabled": true,
+              "values": {
+                "apiKey": "sample-youtube"
+              }
+            },
+            "vimeo": {
+              "enabled": false,
+              "values": {}
+            },
+            "giphy": {
+              "enabled": false,
+              "values": {}
+            },
+            "unsplash": {
+              "enabled": false,
+              "values": {}
+            },
+            "flickr": {
+              "enabled": false,
+              "values": {}
+            },
+            "anthropic": {
+              "enabled": true,
+              "values": {
+                "apiKey": "sample-ai",
+                "endpoint": "https://example.com/ai",
+                "model": "example-model"
+              }
+            },
+            "custom-multi": {
+              "enabled": true,
+              "values": {
+                "apiKey": "sample-primary",
+                "secondaryApiKey": "sample-secondary",
+                "endpoint": "https://example.com/media"
+              }
+            },
+            "custom-oauth": {
+              "enabled": true,
+              "values": {
+                "clientId": "sample-client",
+                "clientSecret": "sample-client-secret",
+                "authorizationUrl": "https://example.com/authorize",
+                "tokenUrl": "https://example.com/token",
+                "scopes": "media.read media.search",
+                "endpoint": "https://example.com/api"
+              }
+            }
+          }
+        }
+      },
+      "ProviderSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schemaVersion",
+          "revision",
+          "definitions",
+          "settings"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "definitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderDefinition"
+            }
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReadSetting"
+            }
+          }
+        },
+        "description": "Sanitized snapshot. Secret values are omitted and configuredSecrets identifies their names. Definitions are catalog metadata, never secret values."
+      },
+      "AuthorizeRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "password",
+          "payload"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ProviderUpdate"
+          }
+        }
+      },
+      "Authorization": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "proof",
+          "expiresAt"
+        ],
+        "properties": {
+          "proof": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "integer",
+            "description": "Absolute expiry as Unix epoch milliseconds, 60 seconds after issuance."
+          }
+        }
+      },
+      "SaveRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "proof",
+          "payload"
+        ],
+        "properties": {
+          "proof": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ProviderUpdate"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "message"
+            ],
+            "properties": {
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "AuthenticationInfo": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "authenticated",
+              "user"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "demo",
+                  "hax"
+                ]
+              },
+              "authenticated": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "user": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "authenticated"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "hax"
+                ]
+              },
+              "authenticated": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "LogoutRequest": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "ProviderAppStore": {
+        "type": "object",
+        "required": [
+          "status",
+          "revision",
+          "apps",
+          "stax",
+          "autoloader"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "apps": {
+            "type": "array",
+            "description": "YouTube is included only when its saved setting is enabled and its key is configured. Keys are omitted.",
+            "items": {
+              "type": "object",
+              "required": [
+                "details",
+                "connection"
+              ],
+              "properties": {
+                "details": {
+                  "type": "object"
+                },
+                "connection": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "stax": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "autoloader": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "YouTubeResults": {
+        "type": "object",
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "snippet"
+              ],
+              "properties": {
+                "id": {
+                  "type": "object",
+                  "required": [
+                    "videoId"
+                  ],
+                  "properties": {
+                    "videoId": {
+                      "type": "string",
+                      "pattern": "^[\\w-]{11}$"
+                    }
+                  }
+                },
+                "snippet": {
+                  "type": "object",
+                  "required": [
+                    "title",
+                    "description",
+                    "channelTitle",
+                    "thumbnails"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "channelTitle": {
+                      "type": "string"
+                    },
+                    "thumbnails": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "pageInfo": {
+            "type": "object",
+            "required": [
+              "totalResults"
+            ],
+            "properties": {
+              "totalResults": {
+                "type": "number"
+              }
+            }
+          },
+          "nextPageToken": {
+            "type": "string"
+          },
+          "prevPageToken": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

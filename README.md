@@ -6,10 +6,28 @@ A standalone Lit and HAX DDD component prototype for [HAX issue #2837](https://g
 
 ```sh
 npm install
+npm run setup:storage
 npm start
 ```
 
-Open the URL printed by the development server.
+Use Node.js 24 or later. Open the URL printed by the development server.
+
+The one-time setup creates an encryption key in `../.hax-api-key-keys/master.key`
+and prepares `../.hax-api-key-data`. Saved settings and encrypted credentials live
+in `../.hax-api-key-data/providers.sqlite`, outside this web server root. The key
+file is separate from the database. Keep the original key to reopen the data.
+Setup preserves an existing key and refuses to replace a missing key when a
+database already exists.
+
+For another private location, set `HAX_PROVIDER_DATA_DIR` and
+`HAX_PROVIDER_KEY_FILE` before setup and startup. Alternatively supply a
+base64-encoded 32-byte key as `HAX_PROVIDER_KEY`. All storage and key-file paths
+must remain outside this project's web root. The server never returns key material
+or secret references to the browser.
+
+The local adapter uses Node's built-in SQLite module, which prints an experimental
+feature warning on Node 24. HAX account authentication is available through the configured server adapter.
+Production hosting remains integration work. Use sample credentials in the demo.
 
 ### Vercel development
 
@@ -21,14 +39,78 @@ assigned internal port. The public local port defaults to 3000, or use
 
 ## Prototype workflow
 
+To sign in with an existing HAX account, follow the
+[HAX authentication setup](docs/hax-authentication.md). It explains the separate
+HAX installation address, server-side administrator list, and account ownership.
+Without `HAX_PROVIDER_URL`, this project runs in its existing demo mode.
+
 Select a built-in provider, enable it, and enter sample credentials. Provider
 definitions drive the form fields. Anthropic and custom connections also expose
 an endpoint and optional model. Add provider creates a custom connection that
 can be removed. Built-in definitions are fixed.
 
 Save changes validates all enabled providers and saves the entire draft in
-memory. Discard restores the last saved settings, including provider additions
-and removals. Reloading resets the demo. Use sample credentials.
+a private SQLite database through HTTP endpoints. Confirm saves with the sample password
+`demo-password`. Discard restores the last saved settings, including provider
+additions and removals. Reloading loads the server snapshot for the current cookie.
+Saved sessions survive server restarts with the same browser cookie and encryption
+key. Anonymous demo sessions and their saved credentials expire after 30 minutes of inactivity. Use
+sample credentials.
 
-This prototype demonstrates the UI and data shape. Backend storage,
-authentication, OAuth, and live provider requests are future integration work.
+This prototype implements local encrypted persistence and demonstrates the UI and
+data flow. The configurable HAX adapter verifies account authentication. The
+standalone YouTube search broker is implemented. A valid-key live search check,
+OAuth authorization, and full HAXcms backend integration remain pending.
+
+## Schema and API proposal
+
+Read [the API contract and data flow](docs/api-contract.md) for the proposed
+server requests, secret handling, protected saves, storage, and remaining work.
+The [OpenAPI document](docs/openapi.json) describes the working mock HTTP API.
+The [storage design](docs/storage-design.md) and
+[storage schema](schema/provider-storage.schema.json) define the proposed
+persisted format. [Examples](examples) cover multiple credentials, AI settings,
+and OAuth configuration. The local adapter stores configuration, encrypted
+credentials, revision updates, and confirmation-proof consumption in one SQLite
+transaction. Credential encryption uses AES-256-GCM with a fresh nonce and binding
+to the session, provider, credential field, and secret reference.
+The [provider definition schema](schema/provider-definition.schema.json) describes
+the form metadata. Custom providers can use API-key or OAuth 2.0 configuration.
+The API-key template supports two credentials. Saved credentials are represented
+as configured fields and can be replaced or explicitly cleared.
+
+Run `npm test` to check HTTP loading and saving, proof expiry and replay prevention,
+session isolation, secret handling, revision conflicts, validation, and custom
+provider deletion, disk encryption, restart recovery, atomic rollback, and
+concurrent server processes. Inspect `/mock-api?route=providers` and
+`/mock-api?route=authorize` in the browser Network tab to follow the save flow.
+Restart the server after changing its configuration or middleware.
+
+
+## Test YouTube in HAX
+
+After changing dependencies or development-server configuration, restart
+`vercel dev --listen 3004` (or `npm start`). Save the YouTube settings, then open
+**Test saved providers in HAX** in the settings header. This opens `editor.html`
+with the actual standalone HAX editor and the current session's App Store.
+Enable YouTube and save a key to make its media search available. Disable it and
+reload the editor to remove it while retaining the credential. The search broker
+also checks the saved enabled flag on every request, so stale editor definitions
+cannot keep searching after disable.
+
+Use HAX's media/source search to select YouTube, enter a query, and insert a video
+result. A valid YouTube Data API key with API access and available quota is needed
+for live results. Sample keys support configuration and visibility tests. Browser
+checks use fixture results to verify search mapping and actual HAX video insertion.
+Editor content on this page is temporary.
+
+The `/mock-api?route=app-store` endpoint emits HAX's App Store format.
+`/mock-api?route=youtube-search&q=...` brokers searches to Google's fixed endpoint
+using the encrypted stored credential. Keys are omitted from browser App Store
+JSON and search requests. This first adapter covers YouTube. Vimeo, GIPHY,
+Unsplash, Flickr, AI services, and custom providers remain settings-only.
+
+The integration runs in this separate repository's standalone HAX editor. Wiring
+the adapter into HAXcms's existing `generateAppStore` and provider-search backend
+requires a separate CMS integration. This repository does not change the CMS's
+existing configuration files or endpoints.

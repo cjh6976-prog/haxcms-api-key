@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HAX provider test</title>
+    <style>
+      body { margin: 0; padding-left: 112px; font-family: sans-serif; color: #262626; }
+      header { padding: 24px; border-bottom: 1px solid #ccc; }
+      header p { line-height: 1.5; }
+      h-a-x { margin: 32px auto; max-width: 900px; padding: 24px; }
+      button, a { font: inherit; }
+      button { padding: 8px 16px; }
+    </style>
+    <script type="module" src="./lib/editor-demo.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/">Provider settings</a>
+      <h1>Test providers in HAX</h1>
+      <p id="status" role="status">Loading saved providers…</p>
+      <p>Use HAX’s media search to find and insert a video. Live search requires a valid YouTube key. Editor content is temporary.</p>
+      <button id="refresh" type="button">Reload saved providers</button>
+    </header>
+    <main id="editor"></main>
+  </body>
+</html>
