@@ -1,6 +1,18 @@
 # HAX API Key Settings
 
-A standalone Lit and HAX DDD component prototype for [HAX issue #2837](https://github.com/haxtheweb/issues/issues/2837).
+A standalone Lit and HAX DDD provider-settings component for [HAX issue #2837](https://github.com/haxtheweb/issues/issues/2837), with a local development server for testing.
+
+## Integrating into HAX
+
+Start with the [integration handoff](docs/integration.md). Import
+`hax-api-key-settings.js` and supply its `api` property using the configurable
+`createProviderClient` factory or the host's existing API adapter. The component
+requires an explicit client. The local page supplies `localProviderClient` through
+`lib/local-settings.js` and enables the standalone editor link explicitly.
+
+The handoff defines required callbacks, endpoint mapping, host events, storage
+ownership, and remaining CMS integration work. Backend endpoint paths in its
+example are proposed integration targets.
 
 ## Local development
 

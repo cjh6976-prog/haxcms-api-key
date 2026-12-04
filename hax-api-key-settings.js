@@ -3,7 +3,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { DDDSuper } from '@haxtheweb/d-d-d/d-d-d.js'
 
 import { customDefinition, validateSettings } from './lib/provider-schema.js'
-import { providerClient } from './lib/provider-client.js'
+import { validateProviderSnapshot, validateAuthenticationState } from './lib/provider-snapshot.js'
 
 export class HaxApiKeySettings extends DDDSuper(LitElement) {
   static properties = {
@@ -11,11 +11,15 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     selected: { state: true }, message: { state: true },
     loading: { state: true }, loadError: { state: true }, busy: { state: true }, conflict: { state: true },
     authentication: { state: true },
+    api: { attribute: false },
+    editorUrl: { type: String, attribute: 'editor-url' },
   }
 
   constructor() {
     super()
-    this.api = providerClient
+    this.api = null
+    this.editorUrl = ''
+    this.connectionGeneration = 0
     this.authentication = { mode: 'demo', authenticated: false }
     this.revision = 0
     this.definitions = []
@@ -29,39 +33,74 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     this.message = ''
   }
 
-  firstUpdated() {
-    this.load()
+  updated(changes) {
+    super.updated(changes)
+    if (changes.has('api')) {
+      this.connectionGeneration += 1
+      this.settings = {}
+      this.saved = {}
+      this.definitions = []
+      this.pendingPayload = null
+      this.draftOwner = null
+      this.busy = false
+      this.load()
+    }
+    if (changes.has('settings') || changes.has('saved')) this.notify('change', { dirty: this.dirty })
+  }
+
+  notify(name, detail) {
+    this.dispatchEvent(new CustomEvent(`hax-api-key-settings-${name}`, { detail, bubbles: true, composed: true }))
   }
 
   applySnapshot(snapshot) {
+    snapshot = validateProviderSnapshot(snapshot)
     this.revision = snapshot.revision
     this.definitions = snapshot.definitions
     this.settings = snapshot.settings
     this.saved = structuredClone(this.settings)
-    if (!this.settings[this.selected]) this.selected = 'youtube'
+    if (!this.settings[this.selected]) this.selected = this.definitions[0].id
     this.conflict = false
   }
 
   async load() {
     if (this.busy) return
+    const api = this.api
+    const generation = this.connectionGeneration
     this.loading = true
     this.loadError = ''
     try {
-      this.authentication = await this.api.authentication()
-      if (!this.authentication.authenticated) return
-      this.applySnapshot(await this.api.read())
+      if (!api || ['authentication', 'read', 'authorize', 'save'].some(name => typeof api[name] !== 'function')) throw new Error('Configure this component’s API client before loading provider settings.')
+      const authentication = await api.authentication()
+      if (generation !== this.connectionGeneration) return
+      this.authentication = validateAuthenticationState(authentication)
+      if (!this.authentication.authenticated) {
+        this.notify('authentication-required', {})
+        return
+      }
+      const snapshot = await api.read()
+      if (generation !== this.connectionGeneration) return
+      this.applySnapshot(snapshot)
       this.draftOwner = this.authentication.user
       this.message = 'Settings loaded.'
+      this.notify('loaded', { snapshot: validateProviderSnapshot(snapshot) })
     } catch (error) {
-      this.loadError = error.message
+      if (generation !== this.connectionGeneration) return
+      if (error.status === 401) {
+        this.authentication = { mode: 'hax', authenticated: false }
+        this.message = error.message
+        this.notify('authentication-required', {})
+      } else this.loadError = error.message
+      this.notify('error', { operation: 'load', message: error.message, status: error.status })
     } finally {
-      this.loading = false
+      if (generation === this.connectionGeneration) this.loading = false
     }
   }
 
   async signIn(event) {
     event.preventDefault()
     if (this.busy) return
+    const api = this.api
+    const generation = this.connectionGeneration
     const form = event.currentTarget
     const username = form.elements.namedItem('username').value
     const passwordInput = form.elements.namedItem('password')
@@ -69,23 +108,32 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     passwordInput.value = ''
     this.busy = true
     try {
-      const account = await this.api.login(username, password)
-      if (this.draftOwner !== account.user || !this.definitions.length) this.applySnapshot(await this.api.read())
+      const account = validateAuthenticationState(await api.login(username, password))
+      if (generation !== this.connectionGeneration) return
+      if (this.draftOwner !== account.user || !this.definitions.length) {
+        const snapshot = await api.read()
+        if (generation !== this.connectionGeneration) return
+        this.applySnapshot(snapshot)
+      }
       this.authentication = account
       this.draftOwner = account.user
       this.message = 'Signed in to HAX.'
     } catch (error) {
+      if (generation !== this.connectionGeneration) return
       this.message = error.message
     } finally {
-      this.busy = false
+      if (generation === this.connectionGeneration) this.busy = false
     }
   }
 
   async signOut() {
     if (this.busy) return
+    const api = this.api
+    const generation = this.connectionGeneration
     this.busy = true
     try {
-      await this.api.logout()
+      await api.logout()
+      if (generation !== this.connectionGeneration) return
       this.authentication = { mode: 'hax', authenticated: false }
       this.settings = {}
       this.saved = {}
@@ -95,8 +143,9 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
       this.selected = 'youtube'
       this.message = 'Signed out.'
     } catch (error) {
+      if (generation !== this.connectionGeneration) return
       this.message = error.message
-    } finally { this.busy = false }
+    } finally { if (generation === this.connectionGeneration) this.busy = false }
   }
 
   buildPayload() {
@@ -187,6 +236,8 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   async confirmSave(event) {
     event.preventDefault()
     if (this.busy) return
+    const api = this.api
+    const generation = this.connectionGeneration
     const form = event.currentTarget
     const passwordInput = form.elements.namedItem('password')
     const password = passwordInput.value
@@ -196,21 +247,28 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     this.message = 'Confirming save…'
     try {
       if (JSON.stringify(payload) !== JSON.stringify(this.buildPayload())) throw new Error('Settings changed. Cancel and save again.')
-      const { proof } = await this.api.authorize(password, payload)
-      this.applySnapshot(await this.api.save(proof, payload))
-      this.message = this.authentication.mode === 'hax' ? 'Settings saved for your HAX account.' : 'Demo settings saved on the local server.'
+      const { proof } = await api.authorize(password, payload)
+      if (generation !== this.connectionGeneration) return
+      const snapshot = await api.save(proof, payload)
+      if (generation !== this.connectionGeneration) return
+      this.applySnapshot(snapshot)
+      this.message = 'Provider settings saved.'
       this.renderRoot.querySelector('#confirm-save').close()
       this.pendingPayload = null
+      this.notify('saved', { snapshot: validateProviderSnapshot(snapshot) })
     } catch (error) {
+      if (generation !== this.connectionGeneration) return
       this.message = error.message
+      this.notify('error', { operation: 'save', message: error.message, status: error.status })
       this.conflict = error.status === 409
       if (error.status === 401 && this.authentication.mode === 'hax') {
         this.renderRoot.querySelector('#confirm-save').close()
         this.pendingPayload = null
         this.authentication = { mode: 'hax', authenticated: false }
+        this.notify('authentication-required', {})
       }
     } finally {
-      this.busy = false
+      if (generation === this.connectionGeneration) this.busy = false
     }
   }
 
@@ -223,7 +281,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   discard() {
     this.settings = structuredClone(this.saved)
-    if (!this.settings[this.selected]) this.selected = 'youtube'
+    if (!this.settings[this.selected]) this.selected = this.definitions[0].id
     this.message = 'Changes discarded.'
   }
 
@@ -263,12 +321,12 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
       <section class="shell"><header>
         <h1>Sign in to HAX</h1>
         <p>Use your HAX administrator account to manage API keys and providers.</p>
-        <form @submit=${this.signIn}>
+        ${typeof this.api?.login === 'function' ? html`<form @submit=${this.signIn}>
           <label class="field"><span>Username</span><input name="username" required autocomplete="username" ?disabled=${this.busy}></label>
           <label class="field"><span>Password</span><input name="password" type="password" required autocomplete="current-password" ?disabled=${this.busy}></label>
           <p role="status">${this.message}</p>
           <button class="action primary" ?disabled=${this.busy}>${this.busy ? 'Signing in…' : 'Sign in'}</button>
-        </form>
+        </form>` : html`<p role="status">Sign in through HAX to manage provider settings.</p>`}
       </header></section>`
     const visible = this.definitions.filter(provider => this.settings[provider.id])
     const provider = visible.find(item => item.id === this.selected)
@@ -279,10 +337,10 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
         <header>
           <h1>API keys & providers</h1>
           <p class="muted">Manage the services available to your HAX site.</p>
-          <p class="demo"><a href="/editor.html">Test saved providers in HAX</a></p>
+          ${this.editorUrl ? html`<p class="demo"><a href=${this.editorUrl}>Test saved providers in HAX</a></p>` : ''}
           ${this.authentication.mode === 'hax' ? html`
-            <p class="demo">Signed in as ${this.authentication.user}. Provider settings are saved for this account.</p>
-            <button class="action" type="button" ?disabled=${this.busy} @click=${this.signOut}>Sign out</button>
+            <p class="demo">Signed in as ${this.authentication.user}.</p>
+            ${typeof this.api?.logout === 'function' ? html`<button class="action" type="button" ?disabled=${this.busy} @click=${this.signOut}>Sign out</button>` : ''}
           ` : html`<p class="demo">Demo mode · Use sample credentials. Settings are saved locally for this demo session.</p>`}
         </header>
         <form novalidate @submit=${this.save}>
