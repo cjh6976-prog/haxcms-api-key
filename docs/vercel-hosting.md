@@ -23,7 +23,7 @@ and production databases, users, and encryption keys separate.
 
 | Variable | Value |
 | --- | --- |
-| `HAX_PROVIDER_DATABASE_URL` | TLS connection string from the database integration. `DATABASE_URL` or `POSTGRES_URL` also work on the Vercel function. |
+| `HAX_PROVIDER_DATABASE_URL` | TLS connection string from the database integration. Neon's prefixed `HAX_PROVIDER_DATABASE_DATABASE_URL` and `HAX_PROVIDER_DATABASE_POSTGRES_URL`, or unprefixed `DATABASE_URL` / `POSTGRES_URL`, also work. |
 | `HAX_PROVIDER_KEY` | A randomly generated, base64-encoded 32-byte encryption master key. Store a protected recovery copy. |
 | `HAX_PROVIDER_URL` | Public HTTPS URL of the real HAX installation. |
 | `HAX_PROVIDER_ADMINS` | Comma-separated usernames allowed to manage their own keys. This is an explicit allowlist, not automatic access for all site visitors. |
