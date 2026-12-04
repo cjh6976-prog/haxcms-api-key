@@ -5,6 +5,24 @@ import { DDDSuper } from '@haxtheweb/d-d-d/d-d-d.js'
 import { customDefinition, validateSettings } from './lib/provider-schema.js'
 import { validateProviderSnapshot, validateAuthenticationState } from './lib/provider-snapshot.js'
 
+const providerWebsites = {
+  youtube: 'https://www.youtube.com/',
+  vimeo: 'https://vimeo.com/',
+  giphy: 'https://giphy.com/',
+  unsplash: 'https://unsplash.com/',
+  flickr: 'https://www.flickr.com/',
+  anthropic: 'https://www.anthropic.com/',
+}
+
+const providerGuides = {
+  youtube: { credential: 'API key', portal: 'https://console.cloud.google.com/', docs: 'https://developers.google.com/youtube/data/getting-started', steps: ['Create or select a Google Cloud project.', 'Under APIs & Services → Library, enable YouTube Data API v3.', 'Under Credentials, choose Create credentials → API key. Restrict it to YouTube Data API v3.'] },
+  vimeo: { credential: 'access token', portal: 'https://developer.vimeo.com/apps', docs: 'https://developer.vimeo.com/api/guides/start', steps: ['Sign in to Vimeo and create an API app with a name and description.', 'Open the app settings and generate a personal access token.', 'Choose only the permissions your integration needs. Use the token, not the client secret, in the API key field.'] },
+  giphy: { credential: 'API key', portal: 'https://developers.giphy.com/dashboard/', docs: 'https://support.giphy.com/hc/en-us/articles/360020283431-Request-A-GIPHY-API-Key', steps: ['Sign in or create a GIPHY account.', 'Choose Create an App, select API, and provide your app details.', 'Copy the API key assigned to your app. Follow GIPHY’s process when requesting production access.'] },
+  unsplash: { credential: 'Access Key', portal: 'https://unsplash.com/oauth/applications', docs: 'https://unsplash.com/documentation', steps: ['Sign in to Unsplash and register as a developer.', 'Create a new application and review the API guidelines.', 'Copy the application’s Access Key into the API key field. Keep the separate Secret Key private.'] },
+  flickr: { credential: 'API key', portal: 'https://www.flickr.com/services/apps/create/apply/', docs: 'https://www.flickr.com/services/api/misc.api_keys.html', steps: ['Sign in to Flickr and apply for an API key.', 'Choose commercial or non-commercial use according to your project, then describe your app.', 'Once approved, copy the API key into the field below. Keep the app secret separate.'] },
+  anthropic: { credential: 'API key', portal: 'https://platform.claude.com/', docs: 'https://platform.claude.com/docs/en/get-api-key', steps: ['Sign in or create a Claude Console account.', 'Open API keys and create a Developer API key for your workspace.', 'Copy the key when it is shown. Configure API billing or credits as required, then enter the endpoint and model required by your integration.'] },
+}
+
 export class HaxApiKeySettings extends DDDSuper(LitElement) {
   static properties = {
     definitions: { state: true }, settings: { state: true }, saved: { state: true },
@@ -13,11 +31,13 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     authentication: { state: true },
     api: { attribute: false },
     editorUrl: { type: String, attribute: 'editor-url' },
+    editingSecrets: { state: true },
   }
 
   constructor() {
     super()
     this.api = null
+    this.editingSecrets = {}
     this.editorUrl = ''
     this.connectionGeneration = 0
     this.authentication = { mode: 'demo', authenticated: false }
@@ -53,6 +73,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   applySnapshot(snapshot) {
+    this.editingSecrets = {}
     snapshot = validateProviderSnapshot(snapshot)
     this.revision = snapshot.revision
     this.definitions = snapshot.definitions
@@ -184,11 +205,15 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     main { padding: 32px; min-width: 0; }
     .type { font-size: 13px; color: #595959; margin-bottom: 8px; }
     .toggle { display: flex; gap: 10px; align-items: center; margin: 28px 0; font-weight: bold; }
-    input[type='checkbox'] { width: 20px; height: 20px; accent-color: #005fa9; }
+    input[type='checkbox'] { width: 20px; height: 20px; color-scheme: light; background-color: white; accent-color: #005fa9; }
     .field { display: block; margin: 22px 0; max-width: 560px; }
     .field span { display: block; margin-bottom: 9px; font-weight: bold; }
     input:not([type='checkbox']) { width: 100%; border: 1px solid #888; border-radius: 3px; padding: 12px; background: white; color: #262626; }
     .hint { font-size: 13px; margin-top: 10px; }
+    .key-help { max-width: 560px; }
+    .key-help > summary { padding: 8px 12px; font-size: 14px; line-height: 1.4; font-weight: 600; }
+    .key-help > summary::after { font-size: 18px; }
+    .key-help ol { padding-left: 24px; line-height: 1.5; }
     footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 32px; border-top: 1px solid #ddd; }
     .actions { display: flex; gap: 12px; }
     button.action { padding: 10px 18px; border: 1px solid #777; border-radius: 3px; background: white; color: #262626; }
@@ -225,6 +250,9 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     const invalid = validateSettings(this.definitions, this.settings)
     if (invalid) {
       this.selected = invalid.id
+      for (const field of this.definitions.find(item => item.id === invalid.id).fields) {
+        if (field.type === 'password') this.editingSecrets = { ...this.editingSecrets, [`${invalid.id}-${field.name}`]: true }
+      }
       this.message = invalid.message
       return
     }
@@ -280,6 +308,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   discard() {
+    this.editingSecrets = {}
     this.settings = structuredClone(this.saved)
     if (!this.settings[this.selected]) this.selected = this.definitions[0].id
     this.message = 'Changes discarded.'
@@ -341,7 +370,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
           ${this.authentication.mode === 'hax' ? html`
             <p class="demo">Signed in as ${this.authentication.user}.</p>
             ${typeof this.api?.logout === 'function' ? html`<button class="action" type="button" ?disabled=${this.busy} @click=${this.signOut}>Sign out</button>` : ''}
-          ` : html`<p class="demo">Demo mode · Use sample credentials. Settings are saved locally for this demo session.</p>`}
+          ` : html`<p class="demo">Local mode · Bring your own API key. Settings belong to this browser session and expire after 30 minutes of inactivity.</p>`}
         </header>
         <form novalidate @submit=${this.save}>
           <fieldset ?disabled=${this.busy}>
@@ -357,13 +386,47 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
             <main>
               <p class="type">${provider.builtin ? 'Built-in provider' : 'Custom provider'} · ${provider.authType === 'oauth2' ? 'OAuth 2.0' : 'API key'}</p>
               <h2>${provider.name}</h2>
+              ${provider.builtin && providerWebsites[provider.id] ? html`
+                <p class="hint"><a href=${providerWebsites[provider.id]} target="_blank" rel="noopener noreferrer">Visit ${provider.name} website (opens in a new tab)</a></p>
+              ` : ''}
               <p class="muted">Configure this connection and control its availability.</p>
-              <label class="toggle"><input type="checkbox" .checked=${setting.enabled} @change=${event => this.updateSetting('enabled', event.target.checked)}> Enable ${provider.name}</label>
+              ${provider.builtin && providerGuides[provider.id] ? html`
+                <aside class="hint" aria-label=${`${provider.name} API key setup`}>
+                  <p>Use your own ${provider.name} ${providerGuides[provider.id].credential}. No shared key is included.</p>
+                  <details class="key-help">
+                    <summary>How to create your ${provider.name} ${providerGuides[provider.id].credential}</summary>
+                    <p><a href=${providerGuides[provider.id].portal} target="_blank" rel="noopener noreferrer">Open ${provider.name} developer portal (opens in a new tab)</a></p>
+                    <ol>
+                      ${providerGuides[provider.id].steps.map(step => html`<li>${step}</li>`)}
+                      <li>Paste your credential below, enable ${provider.name}, and save changes.</li>
+                    </ol>
+                    <p><a href=${providerGuides[provider.id].docs} target="_blank" rel="noopener noreferrer">Official ${provider.name} setup guide</a></p>
+                  </details>
+                </aside>
+              ` : ''}
+              <div class="toggle"><input type="checkbox" aria-labelledby="provider-enable-label" .checked=${setting.enabled} @change=${event => this.updateSetting('enabled', event.target.checked)}><span id="provider-enable-label">Enable ${provider.name}</span></div>
               ${repeat(provider.fields, field => `${provider.id}-${field.name}`, field => html`
+                ${field.type === 'password' && !this.editingSecrets[`${provider.id}-${field.name}`] ? html`
+                  <button class="action" type="button" aria-expanded="false" @click=${async () => {
+                    this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: true }
+                    await this.updateComplete
+                    this.renderRoot.querySelector(`input[name="${field.name}"]`)?.focus()
+                  }}>${setting.configuredSecrets?.includes(field.name) ? 'Change' : 'Add'} ${field.label}</button>
+                ` : html`
                 <label class="field">
                   <span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
-                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} placeholder=${setting.configuredSecrets?.includes(field.name) ? 'Configured — enter a replacement' : ''} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
+                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} placeholder=${setting.configuredSecrets?.includes(field.name) ? '••••••••••••' : ''} aria-describedby=${`${provider.id}-${field.name}-status`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
+                ${field.type === 'password' ? html`
+                  <button class="action" type="button" aria-expanded="true" @click=${async () => {
+                    this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: false }
+                    await this.updateComplete
+                    const text = `${setting.configuredSecrets?.includes(field.name) ? 'Change' : 'Add'} ${field.label}`
+                    ;[...this.renderRoot.querySelectorAll('button')].find(button => button.textContent.trim() === text)?.focus()
+                  }}>Hide ${field.label}</button>
+                ` : ''}
+                `}
+                <p class="hint" id=${`${provider.id}-${field.name}-status`}>${setting.configuredSecrets?.includes(field.name) ? (setting.values[field.name] ? 'Replacement entered. Save changes to update the saved credential.' : `Saved ${field.label}. Leave unchanged to keep it, or enter a replacement.`) : field.type === 'password' ? 'Enter your own credential. Its characters are hidden as you type.' : ''}</p>
                 ${setting.configuredSecrets?.includes(field.name) ? html`<button class="action" type="button" @click=${() => {
                   const configuredSecrets = setting.configuredSecrets.filter(name => name !== field.name)
                   this.settings = { ...this.settings, [provider.id]: { ...setting, configuredSecrets, values: { ...setting.values, [field.name]: '' } } }

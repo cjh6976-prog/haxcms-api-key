@@ -29,6 +29,22 @@ test('editor search shows broker errors and clears loading and stale results', a
   assert.deepEqual(toasts, ['Replace the sample key.'])
 })
 
+test('overlapping command and auto-loader searches share results instead of invalidating the command', async () => {
+  let resolve, calls = 0
+  const { search } = fixture({ searchYouTube: () => {
+    calls++
+    return new Promise(done => { resolve = done })
+  } })
+  const command = search.loadAppData()
+  const automatic = search.loadAppData()
+  assert.equal(command, automatic)
+  assert.equal(calls, 1)
+  resolve({ items: [{ title: 'Video' }] })
+  assert.deepEqual(await command, [{ title: 'Video' }])
+  assert.deepEqual(await automatic, [{ title: 'Video' }])
+  assert.equal(search.loading, false)
+})
+
 test('late editor responses cannot replace a newer search and other providers keep their loader', async () => {
   let resolveFirst
   const { search } = fixture({ searchYouTube: q => q === 'HAX' ? new Promise(resolve => { resolveFirst = resolve }) : Promise.resolve({ items: [{ title: 'New result' }] }) })

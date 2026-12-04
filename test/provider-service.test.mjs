@@ -12,6 +12,27 @@ function payload(session) {
   }
 }
 
+test('public demo mode, insecure hosting, and cross-site reads are rejected before accessing keys', async () => {
+  async function request(headers, authentication = null) {
+    const handler = createProviderHandler(new ProviderService(), { authentication })
+    const response = { headers: {}, setHeader(name, value) { this.headers[name] = value }, end(body) { this.body = JSON.parse(body) } }
+    await handler({ method: 'GET', url: '/mock-api?route=authentication', headers }, response)
+    return response
+  }
+  const publicDemo = await request({ host: 'example.vercel.app', 'x-forwarded-proto': 'https' })
+  assert.equal(publicDemo.statusCode, 403)
+  assert.match(publicDemo.body.error.message, /account authentication/)
+  const insecure = await request({ host: 'example.com' }, {})
+  assert.equal(insecure.statusCode, 403)
+  assert.match(insecure.body.error.message, /HTTPS/)
+  const crossSite = await request({ host: 'localhost:3004', 'sec-fetch-site': 'cross-site' })
+  assert.equal(crossSite.statusCode, 403)
+  const local = await request({ host: 'localhost:3004' })
+  assert.equal(local.statusCode, 200)
+  assert.equal(local.headers['Cache-Control'], 'no-store')
+  assert.equal(local.headers['X-Content-Type-Options'], 'nosniff')
+})
+
 test('proof requires demo password and is single-use, session-bound, payload-bound, and time-limited', () => {
   let now = 1000
   const service = new ProviderService({ now: () => now })

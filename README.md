@@ -1,5 +1,10 @@
 # HAX API Key Settings
 
+Hosted per-account encrypted storage and Vercel setup are documented in
+[Vercel hosting](docs/vercel-hosting.md). Hosting requires a Postgres database,
+a server-only encryption key, and a real HAX authentication service. No user's
+API key is bundled with the app or configured as a shared Vercel variable.
+
 A standalone Lit and HAX DDD provider-settings component for [HAX issue #2837](https://github.com/haxtheweb/issues/issues/2837), with a local development server for testing.
 
 ## Integrating into HAX
@@ -68,6 +73,14 @@ additions and removals. Reloading loads the server snapshot for the current cook
 Saved sessions survive server restarts with the same browser cookie and encryption
 key. Anonymous demo sessions and their saved credentials expire after 30 minutes of inactivity. Use
 sample credentials.
+
+Security: password dots only mask the screen. Stored credentials use AES-256-GCM
+encryption and are omitted from settings responses. Local demo mode is restricted
+to localhost. Public hosting requires HAX account authentication and HTTPS; any
+reverse proxy must overwrite forwarded headers from untrusted clients. Do not
+publish a real credential using the public demo password. The production host
+must protect the database, encryption key, backups, and request logs. Deployment
+and dependency security still require review before accepting public users' keys.
 
 This prototype implements local encrypted persistence and demonstrates the UI and
 data flow. The configurable HAX adapter verifies account authentication. The

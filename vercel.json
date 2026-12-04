@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "",
-  "devCommand": "npm start"
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "devCommand": "npm start",
+  "rewrites": [{ "source": "/mock-api", "destination": "/api/providers" }]
 }
