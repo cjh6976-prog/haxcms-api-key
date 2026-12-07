@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 await mkdir('public/assets', { recursive: true })
 const review = process.env.HAX_PUBLIC_REVIEW !== 'false'
@@ -11,6 +11,10 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"', __HAX_REVIEW__: String(review) },
   loader: { '.svg': 'dataurl', '.png': 'dataurl', '.gif': 'dataurl', '.jpg': 'dataurl' },
 })
+// Iconsets resolve SVGs relative to their bundled module at runtime.
+for (const packageName of ['simple-icon', 'hax-iconset']) {
+  await cp(`node_modules/@haxtheweb/${packageName}/lib/svgs`, 'public/assets/svgs', { recursive: true })
+}
 for (const [file, entry] of [['index.html', 'local-settings'], ['editor.html', 'editor-demo']]) {
   const source = await readFile(file, 'utf8')
   await writeFile(`public/${file}`, source.replace(`./lib/${entry}.js`, `/assets/${entry === 'local-settings' && review ? 'review-settings' : entry}.js`))
