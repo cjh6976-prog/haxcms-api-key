@@ -1,5 +1,13 @@
 # HAX API Key Settings
 
+The public Vercel link is a review interface: it uses sample credentials and
+browser-tab storage, requires no HAX sign-in, and demonstrates video insertion
+with a sample search result. It does not send credentials to the hosted backend.
+Use values beginning with `sample-` and `demo-password` to confirm review saves.
+Local development and the full authenticated backend remain available for real
+integration. Set the build variable `HAX_PUBLIC_REVIEW=false` only when the
+hosted authentication and storage have been configured and verified.
+
 Hosted per-account encrypted storage and Vercel setup are documented in
 [Vercel hosting](docs/vercel-hosting.md). Hosting requires a Postgres database,
 a server-only encryption key, and a real HAX authentication service. No user's

@@ -1,5 +1,11 @@
 # Hosted user-owned API keys
 
+The default static build is a public review using sample credentials, independent
+of this backend. It is suitable for sending to the professor before integration.
+To build the authenticated frontend instead, set `HAX_PUBLIC_REVIEW=false` in
+Vercel, complete the configuration below, and redeploy. Keep the backend's
+authentication requirements in place even when the review frontend is public.
+
 Each permitted HAX account owns its own provider settings. The backend verifies
 the HAX session on protected requests. Users submit keys through the password
 fields; settings responses return configured-secret markers, never saved keys.

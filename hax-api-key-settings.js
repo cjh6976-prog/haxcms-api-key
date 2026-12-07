@@ -32,12 +32,14 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     api: { attribute: false },
     editorUrl: { type: String, attribute: 'editor-url' },
     editingSecrets: { state: true },
+    reviewMode: { type: Boolean, attribute: 'review-mode' },
   }
 
   constructor() {
     super()
     this.api = null
     this.editingSecrets = {}
+    this.reviewMode = false
     this.editorUrl = ''
     this.connectionGeneration = 0
     this.authentication = { mode: 'demo', authenticated: false }
@@ -370,7 +372,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
           ${this.authentication.mode === 'hax' ? html`
             <p class="demo">Signed in as ${this.authentication.user}.</p>
             ${typeof this.api?.logout === 'function' ? html`<button class="action" type="button" ?disabled=${this.busy} @click=${this.signOut}>Sign out</button>` : ''}
-          ` : html`<p class="demo">Local mode · Bring your own API key. Settings belong to this browser session and expire after 30 minutes of inactivity.</p>`}
+          ` : this.reviewMode ? html`<p class="demo">Public review · Use sample credentials only (for example, sample-youtube-key). Changes stay in this browser tab. Real credentials and HAX account integration are handled by the full backend.</p>` : html`<p class="demo">Local mode · Bring your own API key. Settings belong to this browser session and expire after 30 minutes of inactivity.</p>`}
         </header>
         <form novalidate @submit=${this.save}>
           <fieldset ?disabled=${this.busy}>
