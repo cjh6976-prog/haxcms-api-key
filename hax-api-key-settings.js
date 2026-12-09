@@ -33,6 +33,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     editorUrl: { type: String, attribute: 'editor-url' },
     editingSecrets: { state: true },
     reviewMode: { type: Boolean, attribute: 'review-mode' },
+    browserMode: { type: Boolean, attribute: 'browser-mode' },
   }
 
   constructor() {
@@ -372,7 +373,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
           ${this.authentication.mode === 'hax' ? html`
             <p class="demo">Signed in as ${this.authentication.user}.</p>
             ${typeof this.api?.logout === 'function' ? html`<button class="action" type="button" ?disabled=${this.busy} @click=${this.signOut}>Sign out</button>` : ''}
-          ` : this.reviewMode ? html`<p class="demo">Public review · Use sample credentials only (for example, sample-youtube-key). Changes stay in this browser tab. Real credentials and HAX account integration are handled by the full backend.</p>` : html`<p class="demo">Local mode · Bring your own API key. Settings belong to this browser session and expire after 30 minutes of inactivity.</p>`}
+          ` : this.browserMode ? html`<p class="demo">Bring your own YouTube API key. Settings are stored in this browser tab until it closes. Searches send your key directly to Google. Restrict your key in Google Cloud to the YouTube Data API and this website.</p>` : this.reviewMode ? html`<p class="demo">Public review · Use sample credentials only (for example, sample-youtube-key). Changes stay in this browser tab. Real credentials and HAX account integration are handled by the full backend.</p>` : html`<p class="demo">Local mode · Bring your own API key. Settings belong to this browser session and expire after 30 minutes of inactivity.</p>`}
         </header>
         <form novalidate @submit=${this.save}>
           <fieldset ?disabled=${this.busy}>
