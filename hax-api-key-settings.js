@@ -34,6 +34,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     editingSecrets: { state: true },
     reviewMode: { type: Boolean, attribute: 'review-mode' },
     keyError: { state: true },
+    keyValid: { state: true },
     activityVisible: { state: true },
     browserMode: { type: Boolean, attribute: 'browser-mode' },
   }
@@ -207,8 +208,10 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     button:focus-visible, input:focus-visible { outline: 3px solid #005fa9; outline-offset: 3px; }
     .shell { max-width: 1120px; margin: 40px auto; border: 1px solid #ccc; background: white; }
     .breadcrumb { position: sticky; top: 0; z-index: 1200; display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; background: var(--ddd-theme-default-coalyGray, #262626); color: white; font-size: 14px; }
-    .save-success { display: inline-flex; align-items: center; gap: 8px; color: white; font-size: 14px; }
+    .key-label { display: flex; align-items: center; gap: 10px; font-weight: bold; margin: 16px 0 8px; }
+    .key-status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: normal; }
     .success-dot { width: 12px; height: 12px; border-radius: 50%; background: #43c76f; box-shadow: 0 0 0 3px rgb(67 199 111 / 20%); flex-shrink: 0; }
+    .failure-dot { background: #b00020; box-shadow: 0 0 0 3px rgb(176 0 32 / 12%); }
     .activity { position: fixed; top: 0; left: 0; right: 0; height: 0; z-index: 1200; pointer-events: none; }
     .activity-track { position: absolute; top: 0; width: 100%; height: 4px; overflow: hidden; }
     .activity-track::after { content: ''; display: block; width: 35%; height: 100%; background: #43c76f; animation: activity-slide 1.3s ease-in-out infinite; }
@@ -267,6 +270,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   updateSetting(name, value) {
     this.keyError = ''
+    this.keyValid = false
     const current = this.settings[this.selected]
     const next = name === 'enabled' ? { ...current, enabled: value }
       : { ...current, values: { ...current.values, [name]: value } }
@@ -297,6 +301,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
       if (typeof api.validate === 'function') await api.validate(payload)
       if (generation !== this.connectionGeneration) return
       if (JSON.stringify(payload) !== JSON.stringify(this.buildPayload())) throw new Error('Settings changed. Save again to verify the new key.')
+      this.keyValid = !!(this.browserMode && payload.settings.youtube?.enabled && payload.settings.youtube?.values?.apiKey)
       this.pendingPayload = payload
       this.message = ''
       this.renderRoot.querySelector('#confirm-save').showModal()
@@ -307,6 +312,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
         this.selected = 'youtube'
         this.editingSecrets = { ...this.editingSecrets, 'youtube-apiKey': true }
         this.keyError = error.message
+        this.keyValid = false
         this.message = ''
       } else this.message = error.message
       this.notify('error', { operation: 'validate', message: error.message })
@@ -421,7 +427,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     const setting = this.settings[this.selected]
     return html`
       <section class="shell" aria-label="API key settings">
-        <div class="breadcrumb"><span>System settings / API keys</span><span role="status" aria-live="polite">${this.message === 'Provider settings saved.' && !this.dirty && !this.busy ? html`<span class="save-success"><span class="success-dot" aria-hidden="true"></span>Saved successfully</span>` : ''}</span></div>
+        <div class="breadcrumb">System settings / API keys</div>
         <header>
           <h1>API keys & providers</h1>
           <p class="muted">Manage the services available to your HAX site.</p>
@@ -465,6 +471,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
               ` : ''}
               <div class="toggle"><input type="checkbox" aria-labelledby="provider-enable-label" .checked=${setting.enabled} @change=${event => this.updateSetting('enabled', event.target.checked)}><span id="provider-enable-label">Enable ${provider.name}</span></div>
               ${repeat(provider.fields, field => `${provider.id}-${field.name}`, field => html`
+                ${field.type === 'password' ? html`<div class="key-label">${field.label}${field.required && setting.enabled ? ' *' : ''}${provider.id === 'youtube' && field.name === 'apiKey' && (this.keyError || this.keyValid) ? html`<span class="key-status" role="status"><span class=${`success-dot ${this.keyError ? 'failure-dot' : ''}`} aria-hidden="true"></span>${this.keyError ? 'Failed' : 'Verified'}</span>` : ''}</div>` : ''}
                 ${field.type === 'password' && !this.editingSecrets[`${provider.id}-${field.name}`] ? html`
                   <button class="action" type="button" aria-expanded="false" @click=${async () => {
                     this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: true }
@@ -473,10 +480,10 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
                   }}>${setting.configuredSecrets?.includes(field.name) ? 'Change' : 'Add'} ${field.label}</button>
                 ` : html`
                 <label class="field">
-                  <span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
+                  ${field.type !== 'password' ? html`<span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>` : ''}
                   <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} aria-invalid=${String(!!(this.keyError && provider.id === 'youtube' && field.name === 'apiKey'))} aria-describedby=${`${provider.id}-${field.name}-status${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? ' youtube-key-error' : ''}`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
-                ${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? html`<p id="youtube-key-error" role="alert" style="color: #b00020; margin: 8px 0 16px;">${this.keyError}</p>` : ''}
+                ${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? html`<p id="youtube-key-error" role="alert" style="color: #b00020; margin: 8px 0 16px;">${this.keyError}</p><button class="action" type="button" ?disabled=${this.busy} @click=${this.save}>Retry</button>` : ''}
                 ${field.type === 'password' ? html`
                   <button class="action" type="button" aria-expanded="true" @click=${async () => {
                     this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: false }
