@@ -2,6 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBrowserClient } from '../lib/browser-client.js'
 
+test('key validation rejects invalid keys and distinguishes quota and network failures', async () => {
+  const payload = { settings: { youtube: { enabled: true, values: { apiKey: 'invalid-test-key' } } } }
+  const invalid = createBrowserClient(undefined, async () => ({ ok: false, status: 400, json: async () => ({ error: { errors: [{ reason: 'keyInvalid' }] } }) }))
+  await assert.rejects(invalid.validate(payload), /Invalid YouTube API key/)
+  const quota = createBrowserClient(undefined, async () => ({ ok: false, status: 403, json: async () => ({ error: { errors: [{ reason: 'quotaExceeded' }] } }) }))
+  await assert.rejects(quota.validate(payload), /quota/)
+  const offline = createBrowserClient(undefined, async () => { throw new Error('offline') })
+  await assert.rejects(offline.validate(payload), /connection/)
+  const valid = createBrowserClient(undefined, async url => {
+    assert.equal(new URL(url).pathname, '/youtube/v3/videos')
+    return { ok: true }
+  })
+  await valid.validate(payload)
+})
+
 test('browser key survives navigation and searches Google with the actual query', async () => {
   const data = new Map()
   const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) }

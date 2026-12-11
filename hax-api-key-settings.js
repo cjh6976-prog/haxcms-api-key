@@ -248,7 +248,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     this.message = ''
   }
 
-  save(event) {
+  async save(event) {
     event.preventDefault()
     const invalid = validateSettings(this.definitions, this.settings)
     if (invalid) {
@@ -260,8 +260,26 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
       return
     }
     if (this.busy) return
-    this.pendingPayload = structuredClone(this.buildPayload())
-    this.renderRoot.querySelector('#confirm-save').showModal()
+    const api = this.api
+    const generation = this.connectionGeneration
+    const payload = structuredClone(this.buildPayload())
+    this.busy = true
+    this.message = 'Checking API key…'
+    try {
+      if (typeof api.validate === 'function') await api.validate(payload)
+      if (generation !== this.connectionGeneration) return
+      if (JSON.stringify(payload) !== JSON.stringify(this.buildPayload())) throw new Error('Settings changed. Save again to verify the new key.')
+      this.pendingPayload = payload
+      this.message = ''
+      this.renderRoot.querySelector('#confirm-save').showModal()
+    } catch (error) {
+      if (generation !== this.connectionGeneration) return
+      this.pendingPayload = null
+      this.message = error.message
+      this.notify('error', { operation: 'validate', message: error.message })
+    } finally {
+      if (generation === this.connectionGeneration) this.busy = false
+    }
   }
 
   async confirmSave(event) {
