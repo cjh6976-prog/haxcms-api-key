@@ -32,8 +32,8 @@ const server = createServer(async (req, res) => {
     res.end(await readFile(file))
   } catch (error) { res.statusCode = 404; res.end(error.message) }
 })
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-const origin = `http://localhost:${server.address().port}`
+if (!process.env.PASSKEY_TEST_ORIGIN) await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+const origin = process.env.PASSKEY_TEST_ORIGIN || `http://localhost:${server.address().port}`
 api = createPasskeyApi({ ...createPasskeyStateDocument({}), origin, rpID: 'localhost' })
 const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
 try {
@@ -53,8 +53,12 @@ try {
     settings.passkeySetupOpen = true
     await settings.updateComplete
     const account = settings.shadowRoot.querySelector('haxcms-passkey-demo')
-    while (!account._ready) await new Promise(resolve => setTimeout(resolve, 20))
-    account._username = 'integration-test'
+    const deadline = Date.now() + 20000
+    while (!account._ready) {
+      if (Date.now() > deadline || account._busy === false) throw new Error(account._notice || 'Passkey service did not become ready')
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    account._username = 'test-' + Date.now()
     account._password = 'test-password'
     account._signup = true
     await account._signIn({ preventDefault() {} })
@@ -63,7 +67,11 @@ try {
     const enrolled = account._account.passkeys.length
     await settings.confirmSave({ preventDefault() {} }, true)
     await settings.updateComplete
-    return { enrolled, saved: settings.message === 'Provider settings saved.', closed: !settings.shadowRoot.querySelector('#confirm-save').open, configured: settings.settings.youtube.configuredSecrets.includes('apiKey'), message: settings.message }
+    const result = { enrolled, saved: settings.message === 'Provider settings saved.', closed: !settings.shadowRoot.querySelector('#confirm-save').open, configured: settings.settings.youtube.configuredSecrets.includes('apiKey'), message: settings.message }
+    const cleaned = await account._request('/passkeys', 'DELETE', { credentialId: account._account.passkeys[0].credentialId, password: 'test-password' })
+    await account._request('/session', 'DELETE')
+    result.testPasskeyRemoved = cleaned.account.passkeys.length === 0
+    return result
   })
   assert.equal(result.enrolled, 1)
   assert.equal(result.saved, true, result.message)
@@ -71,4 +79,4 @@ try {
   assert.equal(result.configured, true)
   assert.deepEqual(errors, [])
   console.log(JSON.stringify(result))
-} finally { await browser.close(); server.close() }
+} finally { await browser.close(); if (server.listening) server.close() }
