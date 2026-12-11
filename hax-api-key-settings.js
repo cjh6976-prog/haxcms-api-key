@@ -274,7 +274,6 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   async save(event) {
     event.preventDefault()
-    this.showActivity()
     this.keyError = ''
     const invalid = validateSettings(this.definitions, this.settings)
     if (invalid) {
@@ -289,6 +288,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     const api = this.api
     const generation = this.connectionGeneration
     const payload = structuredClone(this.buildPayload())
+    this.showActivity()
     this.busy = true
     this.message = 'Checking API key…'
     try {
