@@ -34,6 +34,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     editingSecrets: { state: true },
     reviewMode: { type: Boolean, attribute: 'review-mode' },
     keyError: { state: true },
+    activityVisible: { state: true },
     browserMode: { type: Boolean, attribute: 'browser-mode' },
   }
 
@@ -55,10 +56,17 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     this.conflict = false
     this.selected = 'youtube'
     this.message = ''
+    this.activityVisible = true
+    this.activityStarted = Date.now()
   }
 
   updated(changes) {
     super.updated(changes)
+    if (changes.has('busy') || changes.has('loading')) {
+      clearTimeout(this.activityTimer)
+      if (this.busy || this.loading) this.showActivity()
+      else this.activityTimer = setTimeout(() => { this.activityVisible = false }, Math.max(0, 1200 - (Date.now() - this.activityStarted)))
+    }
     if (changes.has('api')) {
       this.connectionGeneration += 1
       this.settings = {}
@@ -74,6 +82,12 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   notify(name, detail) {
     this.dispatchEvent(new CustomEvent(`hax-api-key-settings-${name}`, { detail, bubbles: true, composed: true }))
+  }
+
+  showActivity() {
+    clearTimeout(this.activityTimer)
+    this.activityStarted = Date.now()
+    this.activityVisible = true
   }
 
   applySnapshot(snapshot) {
@@ -193,10 +207,10 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     button:focus-visible, input:focus-visible { outline: 3px solid #005fa9; outline-offset: 3px; }
     .shell { max-width: 1120px; margin: 40px auto; border: 1px solid #ccc; background: white; }
     .breadcrumb { padding: 18px 24px; background: var(--ddd-theme-default-coalyGray, #262626); color: white; font-size: 14px; }
-    .activity { position: sticky; top: 0; height: 0; z-index: 1200; pointer-events: none; }
+    .activity { position: fixed; top: 0; left: 0; right: 0; height: 0; z-index: 1200; pointer-events: none; }
     .activity-track { position: absolute; top: 0; width: 100%; height: 4px; overflow: hidden; }
     .activity-track::after { content: ''; display: block; width: 35%; height: 100%; background: #43c76f; animation: activity-slide 1.3s ease-in-out infinite; }
-    .activity-dot { position: absolute; right: 18px; top: 18px; width: 10px; height: 10px; border-radius: 50%; background: #43c76f; box-shadow: 0 0 0 4px rgb(67 199 111 / 20%); animation: activity-pulse 1s ease-in-out infinite alternate; }
+    .activity-dot { position: absolute; right: 18px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: #43c76f; box-shadow: 0 0 0 5px rgb(67 199 111 / 25%); animation: activity-pulse 1s ease-in-out infinite alternate; }
     .activity-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     @keyframes activity-slide { from { transform: translateX(-110%); } to { transform: translateX(390%); } }
     @keyframes activity-pulse { to { opacity: .5; } }
@@ -260,6 +274,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   async save(event) {
     event.preventDefault()
+    this.showActivity()
     this.keyError = ''
     const invalid = validateSettings(this.definitions, this.settings)
     if (invalid) {
@@ -301,6 +316,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   async confirmSave(event) {
     event.preventDefault()
     if (this.busy) return
+    this.showActivity()
     const api = this.api
     const generation = this.connectionGeneration
     const form = event.currentTarget
@@ -381,7 +397,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   render() {
-    const active = this.loading || this.busy
+    const active = this.loading || this.busy || this.activityVisible
     return html`
       <div class="activity" role="status" aria-live="polite" aria-atomic="true">
         ${active ? html`<div class="activity-track" aria-hidden="true"></div><span class="activity-dot" aria-hidden="true"></span><span class="activity-text">${this.loading ? 'Loading settings…' : this.message || 'Working…'}</span>` : ''}
