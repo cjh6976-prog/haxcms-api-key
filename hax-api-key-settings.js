@@ -418,7 +418,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
                 ` : html`
                 <label class="field">
                   <span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
-                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} placeholder=${setting.configuredSecrets?.includes(field.name) ? '••••••••••••' : ''} aria-describedby=${`${provider.id}-${field.name}-status`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
+                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} aria-describedby=${`${provider.id}-${field.name}-status`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
                 ${field.type === 'password' ? html`
                   <button class="action" type="button" aria-expanded="true" @click=${async () => {
