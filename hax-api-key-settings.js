@@ -206,7 +206,9 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     button:disabled { cursor: default; opacity: .45; }
     button:focus-visible, input:focus-visible { outline: 3px solid #005fa9; outline-offset: 3px; }
     .shell { max-width: 1120px; margin: 40px auto; border: 1px solid #ccc; background: white; }
-    .breadcrumb { padding: 18px 24px; background: var(--ddd-theme-default-coalyGray, #262626); color: white; font-size: 14px; }
+    .breadcrumb { position: sticky; top: 0; z-index: 1200; display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; background: var(--ddd-theme-default-coalyGray, #262626); color: white; font-size: 14px; }
+    .save-success { display: inline-flex; align-items: center; gap: 8px; color: white; font-size: 14px; }
+    .success-dot { width: 12px; height: 12px; border-radius: 50%; background: #43c76f; box-shadow: 0 0 0 3px rgb(67 199 111 / 20%); flex-shrink: 0; }
     .activity { position: fixed; top: 0; left: 0; right: 0; height: 0; z-index: 1200; pointer-events: none; }
     .activity-track { position: absolute; top: 0; width: 100%; height: 4px; overflow: hidden; }
     .activity-track::after { content: ''; display: block; width: 35%; height: 100%; background: #43c76f; animation: activity-slide 1.3s ease-in-out infinite; }
@@ -397,13 +399,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   render() {
-    const active = this.loading || this.busy || this.activityVisible
-    return html`
-      <div class="activity" role="status" aria-live="polite" aria-atomic="true">
-        ${active ? html`<div class="activity-track" aria-hidden="true"></div><span class="activity-dot" aria-hidden="true"></span><span class="activity-text">${this.loading ? 'Loading settings…' : this.message || 'Working…'}</span>` : ''}
-      </div>
-      ${this.renderContent()}
-    `
+    return this.renderContent()
   }
 
   renderContent() {
@@ -425,7 +421,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     const setting = this.settings[this.selected]
     return html`
       <section class="shell" aria-label="API key settings">
-        <div class="breadcrumb">System settings / API keys</div>
+        <div class="breadcrumb"><span>System settings / API keys</span><span role="status" aria-live="polite">${this.message === 'Provider settings saved.' && !this.dirty && !this.busy ? html`<span class="save-success"><span class="success-dot" aria-hidden="true"></span>Saved successfully</span>` : ''}</span></div>
         <header>
           <h1>API keys & providers</h1>
           <p class="muted">Manage the services available to your HAX site.</p>
