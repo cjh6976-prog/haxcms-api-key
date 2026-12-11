@@ -33,6 +33,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     editorUrl: { type: String, attribute: 'editor-url' },
     editingSecrets: { state: true },
     reviewMode: { type: Boolean, attribute: 'review-mode' },
+    keyError: { state: true },
     browserMode: { type: Boolean, attribute: 'browser-mode' },
   }
 
@@ -241,6 +242,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   updateSetting(name, value) {
+    this.keyError = ''
     const current = this.settings[this.selected]
     const next = name === 'enabled' ? { ...current, enabled: value }
       : { ...current, values: { ...current.values, [name]: value } }
@@ -250,6 +252,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
 
   async save(event) {
     event.preventDefault()
+    this.keyError = ''
     const invalid = validateSettings(this.definitions, this.settings)
     if (invalid) {
       this.selected = invalid.id
@@ -275,7 +278,12 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     } catch (error) {
       if (generation !== this.connectionGeneration) return
       this.pendingPayload = null
-      this.message = error.message
+      if (this.browserMode) {
+        this.selected = 'youtube'
+        this.editingSecrets = { ...this.editingSecrets, 'youtube-apiKey': true }
+        this.keyError = error.message
+        this.message = ''
+      } else this.message = error.message
       this.notify('error', { operation: 'validate', message: error.message })
     } finally {
       if (generation === this.connectionGeneration) this.busy = false
@@ -436,8 +444,9 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
                 ` : html`
                 <label class="field">
                   <span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
-                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} aria-describedby=${`${provider.id}-${field.name}-status`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
+                  <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} aria-invalid=${String(!!(this.keyError && provider.id === 'youtube' && field.name === 'apiKey'))} aria-describedby=${`${provider.id}-${field.name}-status${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? ' youtube-key-error' : ''}`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
+                ${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? html`<p id="youtube-key-error" role="alert" style="color: #b00020; margin: 8px 0 16px;">${this.keyError}</p>` : ''}
                 ${field.type === 'password' ? html`
                   <button class="action" type="button" aria-expanded="true" @click=${async () => {
                     this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: false }
