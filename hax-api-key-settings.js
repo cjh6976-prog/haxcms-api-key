@@ -193,6 +193,14 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     button:focus-visible, input:focus-visible { outline: 3px solid #005fa9; outline-offset: 3px; }
     .shell { max-width: 1120px; margin: 40px auto; border: 1px solid #ccc; background: white; }
     .breadcrumb { padding: 18px 24px; background: var(--ddd-theme-default-coalyGray, #262626); color: white; font-size: 14px; }
+    .activity { position: sticky; top: 0; height: 0; z-index: 1200; pointer-events: none; }
+    .activity-track { position: absolute; top: 0; width: 100%; height: 4px; overflow: hidden; }
+    .activity-track::after { content: ''; display: block; width: 35%; height: 100%; background: #43c76f; animation: activity-slide 1.3s ease-in-out infinite; }
+    .activity-dot { position: absolute; right: 18px; top: 18px; width: 10px; height: 10px; border-radius: 50%; background: #43c76f; box-shadow: 0 0 0 4px rgb(67 199 111 / 20%); animation: activity-pulse 1s ease-in-out infinite alternate; }
+    .activity-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    @keyframes activity-slide { from { transform: translateX(-110%); } to { transform: translateX(390%); } }
+    @keyframes activity-pulse { to { opacity: .5; } }
+    @media (prefers-reduced-motion: reduce) { .activity-track::after { animation: none; width: 100%; } .activity-dot { animation: none; } }
     header { padding: 28px 32px; border-bottom: 1px solid #ddd; }
     h1 { font-size: 28px; margin: 0 0 10px; }
     h2 { font-size: 24px; margin: 0 0 10px; }
@@ -373,6 +381,16 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
   }
 
   render() {
+    const active = this.loading || this.busy
+    return html`
+      <div class="activity" role="status" aria-live="polite" aria-atomic="true">
+        ${active ? html`<div class="activity-track" aria-hidden="true"></div><span class="activity-dot" aria-hidden="true"></span><span class="activity-text">${this.loading ? 'Loading settings…' : this.message || 'Working…'}</span>` : ''}
+      </div>
+      ${this.renderContent()}
+    `
+  }
+
+  renderContent() {
     if (this.loading) return html`<section class="shell"><header><h1>API keys & providers</h1><p role="status">Loading settings…</p></header></section>`
     if (this.loadError) return html`<section class="shell"><header><h1>API keys & providers</h1><p role="alert">${this.loadError}</p><button class="action" @click=${this.load}>Retry loading</button></header></section>`
     if (this.authentication.mode === 'hax' && !this.authentication.authenticated) return html`
