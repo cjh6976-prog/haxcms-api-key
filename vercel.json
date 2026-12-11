@@ -4,5 +4,5 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "devCommand": "npm start",
-  "rewrites": [{ "source": "/mock-api", "destination": "/api/providers" }]
+  "rewrites": [{ "source": "/demo-api/:path*", "destination": "/api/passkeys?path=:path*" }, { "source": "/mock-api", "destination": "/api/providers" }]
 }

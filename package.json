@@ -11,13 +11,19 @@
     "setup:storage": "node scripts/setup-storage.mjs",
     "start": "web-dev-server",
     "test": "node --test test/*.test.mjs",
+    "test:passkeys": "node --test vendor/passkey-demo/test/passkey-api.test.mjs",
+    "test:passkey-browser": "node test/passkey-browser.mjs",
     "build": "node scripts/build.mjs",
     "setup:hosted-storage": "node scripts/setup-hosted-storage.mjs"
   },
   "dependencies": {
     "@haxtheweb/d-d-d": "^26.0.0",
     "@haxtheweb/h-a-x": "^26.8.0",
+    "@haxtheweb/i18n-manager": "^26.12.0",
+    "@haxtheweb/rpg-character": "^26.11.0",
     "@haxtheweb/video-player": "^26.8.0",
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "ajv": "^8.20.0",
     "lit": "3.3.3",
     "postgres": "^4.2.0"

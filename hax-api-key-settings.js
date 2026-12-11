@@ -35,6 +35,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     reviewMode: { type: Boolean, attribute: 'review-mode' },
     keyError: { state: true },
     keyValid: { state: true },
+    passkeySetupOpen: { state: true },
     activityVisible: { state: true },
     browserMode: { type: Boolean, attribute: 'browser-mode' },
   }
@@ -251,7 +252,10 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     button.action { padding: 10px 18px; border: 1px solid #777; border-radius: 3px; background: white; color: #262626; }
     button.primary { background: var(--ddd-theme-default-link, #005fa9); border-color: transparent; color: white; }
     .remove { margin-top: 28px; }
-    dialog { width: min(480px, calc(100vw - 32px)); border: 1px solid #888; border-radius: 6px; padding: 28px; }
+    dialog { width: min(480px, calc(100vw - 32px)); max-height: 85dvh; overflow-y: auto; border: 1px solid #888; border-radius: 6px; padding: 28px; }
+    .passkey-confirmation { margin-bottom: 24px; }
+    .passkey-confirmation details { margin: 16px 0; }
+    .passkey-confirmation summary { cursor: pointer; }
     dialog::backdrop { background: #0008; }
     dialog .actions { justify-content: flex-end; margin-top: 24px; }
     @media (max-width: 650px) {
@@ -322,22 +326,21 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     }
   }
 
-  async confirmSave(event) {
+  async confirmSave(event, usePasskey = false) {
     event.preventDefault()
     if (this.busy) return
     this.showActivity()
     const api = this.api
     const generation = this.connectionGeneration
-    const form = event.currentTarget
-    const passwordInput = form.elements.namedItem('password')
-    const password = passwordInput.value
+    const passwordInput = this.renderRoot.querySelector('#confirm-save input[name="password"]')
+    const password = usePasskey ? '' : passwordInput.value
     passwordInput.value = ''
     const payload = this.pendingPayload
     this.busy = true
     this.message = 'Confirming save…'
     try {
       if (JSON.stringify(payload) !== JSON.stringify(this.buildPayload())) throw new Error('Settings changed. Cancel and save again.')
-      const { proof } = await api.authorize(password, payload)
+      const { proof } = usePasskey ? await api.authorizePasskey(payload) : await api.authorize(password, payload)
       if (generation !== this.connectionGeneration) return
       const snapshot = await api.save(proof, payload)
       if (generation !== this.connectionGeneration) return
@@ -517,6 +520,19 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
         </form>
         ${this.conflict ? html`<p class="hint">Reload replaces your current draft. <button class="action" @click=${this.load}>Reload saved settings</button></p>` : ''}
         <dialog id="confirm-save" aria-labelledby="confirm-title" @cancel=${event => { event.preventDefault(); this.cancelSave() }}>
+          ${this.browserMode ? html`
+            <section class="passkey-confirmation">
+              <h3>Confirm with a passkey</h3>
+              <p class="hint">Use your device’s fingerprint, face, PIN, or security key to confirm these changes.</p>
+              <details @toggle=${event => { this.passkeySetupOpen = event.currentTarget.open }}>
+                <summary>Create an account, sign in, or manage passkeys</summary>
+                ${this.passkeySetupOpen ? html`<haxcms-passkey-demo title="Passkey account"></haxcms-passkey-demo>` : ''}
+              </details>
+              <button class="action primary" type="button" ?disabled=${this.busy} @click=${event => this.confirmSave(event, true)}>Confirm with a passkey & save</button>
+              <p class="hint">Passkey accounts are separate from HAX accounts. Provider settings remain in this browser tab.</p>
+              <hr>
+            </section>
+          ` : ''}
           <form @submit=${this.confirmSave}>
             <h2 id="confirm-title">Confirm save</h2>
             <p>${this.authentication.mode === 'hax' ? 'Enter your HAX account password to authorize these changes.' : 'Enter the demo password to authorize these changes.'}</p>

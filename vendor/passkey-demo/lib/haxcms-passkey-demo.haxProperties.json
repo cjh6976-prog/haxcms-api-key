@@ -1,0 +1,53 @@
+{
+    "api": "1",
+    "canScale": true,
+    "canEditSource": true,
+    "type": "element",
+    "designSystem": {
+        "accent": true,
+        "primary": true,
+        "card": true,
+        "text": true,
+        "designTreatment": false
+    },
+    "gizmo": {
+        "title": "HAXCMS Passkey Demo",
+        "description": "Sign in and enroll a passkey with the local HAXCMS demo server.",
+        "icon": "icons:vpn-key",
+        "color": "purple",
+        "tags": [
+            "HAXCMS",
+            "Authentication"
+        ],
+        "handles": [],
+        "meta": {
+            "author": "Brandon Park"
+        }
+    },
+    "settings": {
+        "configure": [
+            {
+                "property": "title",
+                "title": "Title",
+                "description": "Optional heading for the demo login screen.",
+                "inputMethod": "textfield",
+                "icon": "editor:title",
+                "required": false
+            }
+        ]
+    },
+    "saveOptions": {
+        "wipeSlot": false,
+        "unsetAttributes": []
+    },
+    "demoSchema": [
+        {
+            "tag": "haxcms-passkey-demo",
+            "properties": {
+                "title": "Login to HAX"
+            },
+            "content": ""
+        }
+    ]
+}
+

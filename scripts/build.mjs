@@ -15,6 +15,9 @@ await build({
 for (const packageName of ['simple-icon', 'hax-iconset']) {
   await cp(`node_modules/@haxtheweb/${packageName}/lib/svgs`, 'public/assets/svgs', { recursive: true })
 }
+for (const directory of ['icons', 'locales']) {
+  await cp(`vendor/passkey-demo/${directory}`, `public/assets/${directory}`, { recursive: true })
+}
 for (const [file, entry] of [['index.html', 'local-settings'], ['editor.html', 'editor-demo']]) {
   const source = await readFile(file, 'utf8')
   await writeFile(`public/${file}`, source.replace(`./lib/${entry}.js`, `/assets/${entry === 'local-settings' && review ? 'review-settings' : entry}.js`))

@@ -1,5 +1,9 @@
 import { Readable } from 'node:stream'
 import { providerHandler } from './lib/provider-handler.js'
+import { createPasskeyApi } from './vendor/passkey-demo/server/passkey-api.mjs'
+import { fileURLToPath } from 'node:url'
+
+const localPasskeys = createPasskeyApi({ directory: fileURLToPath(new URL('../.hax-api-key-data/passkeys/', import.meta.url)) })
 
 export function createProviderMiddleware(handler = providerHandler) {
   return async (context, next) => {
@@ -25,5 +29,5 @@ export default {
   nodeResolve: { mainFields: ['browser', 'jsnext:main', 'module', 'main'] },
   dedupe: true,
   watch: true,
-  middleware: [createProviderMiddleware()],
+  middleware: [localPasskeys, createProviderMiddleware()],
 }

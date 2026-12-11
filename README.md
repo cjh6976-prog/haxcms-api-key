@@ -1,8 +1,32 @@
 # HAX API Key Settings
 
-The public Vercel link is a review interface: it uses sample credentials and
-browser-tab storage, requires no HAX sign-in, and demonstrates video insertion
-with a sample search result. It does not send credentials to the hosted backend.
+The public Vercel link accepts your own YouTube API key in browser-tab storage
+and sends live search requests directly to Google. It checks new keys before
+opening save confirmation. Provider keys are not sent to the passkey service.
+
+Save confirmation offers passkeys above the existing `demo-password` fallback.
+Expand **Create an account, sign in, or manage passkeys** to create a standalone
+account, enroll a device passkey, sign in, rename or remove passkeys. Then choose
+**Confirm with a passkey & save** for fresh verification of the pending changes.
+These accounts are separate from HAX accounts; settings still belong to the
+browser tab. A passkey is scoped to this site's domain, so enroll one here even
+if you already have one on the original passkey demo.
+
+The server stores passkey accounts, public keys, counters, expiring challenges
+and session digests in the existing Postgres connection. A transaction and row
+lock make challenge consumption, counter changes and session rotation atomic.
+WebAuthn checks the signature, origin, relying party, user verification and
+the exact settings digest. The API key is never included in passkey requests.
+
+The integration adapts [Brandon Park's HAXCMS passkey demo](https://github.com/bpark5/haxcms-passkey-demo).
+Source revision, license, and modifications are documented in
+`vendor/passkey-demo/UPSTREAM.md`. Optional email recovery uses the upstream
+`RESEND_API_KEY`, `PASSKEY_RECOVERY_FROM`, and `PASSKEY_RECOVERY_SECRET` settings;
+its controls stay hidden until email is configured. `PASSKEY_ORIGIN` can specify
+the canonical domain; it defaults to `https://haxcms-api-key.vercel.app`.
+
+Validation: `npm test`, `npm run test:passkeys`, and
+`npm run build && npm run test:passkey-browser` (Chrome virtual authenticator).
 Use values beginning with `sample-` and `demo-password` to confirm review saves.
 Local development and the full authenticated backend remain available for real
 integration. Set the build variable `HAX_PUBLIC_REVIEW=false` only when the
