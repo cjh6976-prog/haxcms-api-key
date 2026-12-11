@@ -480,7 +480,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
                   }}>${setting.configuredSecrets?.includes(field.name) ? 'Change' : 'Add'} ${field.label}</button>
                 ` : html`
                 <label class="field">
-                  ${field.type !== 'password' ? html`<span>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>` : ''}
+                  <span class=${field.type === 'password' ? 'activity-text' : ''}>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
                   <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} aria-invalid=${String(!!(this.keyError && provider.id === 'youtube' && field.name === 'apiKey'))} aria-describedby=${`${provider.id}-${field.name}-status${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? ' youtube-key-error' : ''}`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
                 ${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? html`<p id="youtube-key-error" role="alert" style="color: #b00020; margin: 8px 0 16px;">${this.keyError}</p><button class="action" type="button" ?disabled=${this.busy} @click=${this.save}>Retry</button>` : ''}
