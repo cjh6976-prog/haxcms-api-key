@@ -210,6 +210,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
     .breadcrumb { position: sticky; top: 0; z-index: 1200; display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; background: var(--ddd-theme-default-coalyGray, #262626); color: white; font-size: 14px; }
     .key-label { display: flex; align-items: center; gap: 10px; font-weight: bold; margin: 16px 0 8px; }
     .key-status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: normal; }
+    button.action.retry { padding: 3px 9px; font-size: 13px; line-height: 1.4; min-height: 28px; width: auto; margin: 0; }
     .success-dot { width: 12px; height: 12px; border-radius: 50%; background: #43c76f; box-shadow: 0 0 0 3px rgb(67 199 111 / 20%); flex-shrink: 0; }
     .failure-dot { background: #b00020; box-shadow: 0 0 0 3px rgb(176 0 32 / 12%); }
     .activity { position: fixed; top: 0; left: 0; right: 0; height: 0; z-index: 1200; pointer-events: none; }
@@ -471,7 +472,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
               ` : ''}
               <div class="toggle"><input type="checkbox" aria-labelledby="provider-enable-label" .checked=${setting.enabled} @change=${event => this.updateSetting('enabled', event.target.checked)}><span id="provider-enable-label">Enable ${provider.name}</span></div>
               ${repeat(provider.fields, field => `${provider.id}-${field.name}`, field => html`
-                ${field.type === 'password' ? html`<div class="key-label">${field.label}${field.required && setting.enabled ? ' *' : ''}${provider.id === 'youtube' && field.name === 'apiKey' && (this.keyError || this.keyValid) ? html`<span class="key-status" role="status"><span class=${`success-dot ${this.keyError ? 'failure-dot' : ''}`} aria-hidden="true"></span>${this.keyError ? 'Failed' : 'Verified'}</span>` : ''}</div>` : ''}
+                ${field.type === 'password' ? html`<div class="key-label">${field.label}${field.required && setting.enabled ? ' *' : ''}${provider.id === 'youtube' && field.name === 'apiKey' && (this.keyError || this.keyValid) ? html`<span class="key-status" role="status"><span class=${`success-dot ${this.keyError ? 'failure-dot' : ''}`} aria-hidden="true"></span>${this.keyError ? 'Failed' : 'Verified'}</span>${this.keyError ? html`<button class="action retry" type="button" ?disabled=${this.busy} @click=${this.save}>Retry</button>` : ''}` : ''}</div>` : ''}
                 ${field.type === 'password' && !this.editingSecrets[`${provider.id}-${field.name}`] ? html`
                   <button class="action" type="button" aria-expanded="false" @click=${async () => {
                     this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: true }
@@ -483,7 +484,7 @@ export class HaxApiKeySettings extends DDDSuper(LitElement) {
                   <span class=${field.type === 'password' ? 'activity-text' : ''}>${field.label}${field.required && setting.enabled ? ' *' : ''}</span>
                   <input type=${field.type} name=${field.name} .value=${setting.values[field.name] || ''} ?required=${field.required && setting.enabled && !setting.configuredSecrets?.includes(field.name)} aria-invalid=${String(!!(this.keyError && provider.id === 'youtube' && field.name === 'apiKey'))} aria-describedby=${`${provider.id}-${field.name}-status${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? ' youtube-key-error' : ''}`} autocomplete="off" spellcheck="false" @input=${event => this.updateSetting(field.name, event.target.value)}>
                 </label>
-                ${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? html`<p id="youtube-key-error" role="alert" style="color: #b00020; margin: 8px 0 16px;">${this.keyError}</p><button class="action" type="button" ?disabled=${this.busy} @click=${this.save}>Retry</button>` : ''}
+                ${this.keyError && provider.id === 'youtube' && field.name === 'apiKey' ? html`<p id="youtube-key-error" role="alert" style="color: #b00020; margin: 8px 0 16px;">${this.keyError}</p>` : ''}
                 ${field.type === 'password' ? html`
                   <button class="action" type="button" aria-expanded="true" @click=${async () => {
                     this.editingSecrets = { ...this.editingSecrets, [`${provider.id}-${field.name}`]: false }
